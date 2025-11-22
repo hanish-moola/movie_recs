@@ -1,0 +1,17 @@
+[project]
+name = "movie-recs"
+version = "0.1.0"
+description = "Movies Rec project"
+authors = [
+    {name = "Hanish Moola",email = "moola.hanish@gmail.com"}
+]
+license = {text = "Apache License 2.0"}
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
