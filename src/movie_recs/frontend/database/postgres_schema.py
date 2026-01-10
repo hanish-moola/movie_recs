@@ -54,9 +54,10 @@ def check_connection():
     try:
         engine = get_engine()
         with engine.connect() as conn:
-            conn.execute("SELECT 1")
+            from sqlalchemy import text
+            conn.execute(text("SELECT 1"))
         return True
-    except Exception as e:
-        print(f"PostgreSQL connection failed: {e}")
+    except Exception:
+        # Silently fail - connection check shouldn't spam logs
         return False
 
