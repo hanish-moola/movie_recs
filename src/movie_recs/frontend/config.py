@@ -7,10 +7,23 @@ BASE_DIR = Path(__file__).parent.parent.parent.parent
 DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = BASE_DIR / "raw_data"  # Original data location
 
-# Database configuration
+# SQLite database configuration (for user data)
 DATABASE_PATH = DATA_DIR / "user_data.db"
 
-# Movie data paths (check both locations)
+# PostgreSQL database configuration (for movie metadata)
+POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
+POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
+POSTGRES_DB = os.getenv("POSTGRES_DB", "movie_recs")
+POSTGRES_USER = os.getenv("POSTGRES_USER", "postgres")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "postgres")
+
+# Build PostgreSQL connection string
+POSTGRES_CONNECTION_STRING = (
+    f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@"
+    f"{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+)
+
+# Movie data paths (for initial data loading)
 MOVIES_DATASET_PATH = RAW_DATA_DIR / "movies_dataset.csv"
 TMDB_DATASET_PATH = RAW_DATA_DIR / "10k_tmdb_dataset.csv"
 
@@ -23,6 +36,9 @@ if not TMDB_DATASET_PATH.exists():
 # Session configuration
 SESSION_TIMEOUT_HOURS = 24
 ITEMS_PER_PAGE = 20
+
+# Data source preference (postgres or csv)
+USE_POSTGRES = os.getenv("USE_POSTGRES", "true").lower() == "true"
 
 # Ensure data directory exists
 DATA_DIR.mkdir(parents=True, exist_ok=True)
