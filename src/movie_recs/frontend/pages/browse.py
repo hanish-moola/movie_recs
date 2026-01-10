@@ -96,7 +96,7 @@ def render():
         # Display movies in grid
         for idx, (_, movie) in enumerate(results_df.iterrows()):
             movie_dict = movie.to_dict()
-            render_movie_card(movie_dict, show_favorite_button=True)
+            render_movie_card(movie_dict, show_favorite_button=True, card_id=f"browse_{st.session_state.browse_page}_{idx}")
         
         # Pagination
         col1, col2, col3 = st.columns([1, 1, 1])

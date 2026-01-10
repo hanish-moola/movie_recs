@@ -31,7 +31,7 @@ def render():
         for idx, (_, movie) in enumerate(top_movies.iterrows()):
             with cols[idx % 3]:
                 movie_dict = movie.to_dict()
-                render_movie_card(movie_dict, show_favorite_button=True)
+                render_movie_card(movie_dict, show_favorite_button=True, card_id=f"featured_{idx}")
     else:
         st.warning("No movie data available. Please check data files.")
     
@@ -47,7 +47,7 @@ def render():
             cols = st.columns(3)
             for idx, movie in enumerate(recent_favorites):
                 with cols[idx % 3]:
-                    render_movie_card(movie, show_favorite_button=True)
+                    render_movie_card(movie, show_favorite_button=True, card_id=f"favorite_{idx}")
         else:
             st.info("You haven't added any favorites yet. Start browsing movies!")
     
