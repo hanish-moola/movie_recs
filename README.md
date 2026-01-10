@@ -16,6 +16,7 @@ A personalized movie recommendation system with a Streamlit frontend.
 
 - Python 3.14+
 - Poetry (recommended) or pip
+- PostgreSQL (optional, for better performance)
 
 ### Installation
 
@@ -24,17 +25,34 @@ A personalized movie recommendation system with a Streamlit frontend.
    poetry install
    ```
 
-2. Activate virtual environment:
+2. **Set up PostgreSQL (recommended):**
+   ```bash
+   # Install PostgreSQL (macOS)
+   brew install postgresql@15
+   brew services start postgresql@15
+   
+   # Create database
+   createdb movie_recs
+   
+   # Load movie data
+   python scripts/load_movies_to_postgres.py
+   ```
+   
+   See [docs/POSTGRES_SETUP.md](docs/POSTGRES_SETUP.md) for detailed instructions.
+
+3. Activate virtual environment:
    ```bash
    poetry shell
    ```
 
-3. Run the Streamlit app:
+4. Run the Streamlit app:
    ```bash
    streamlit run streamlit_app.py
    ```
 
-4. Open your browser to `http://localhost:8501`
+5. Open your browser to `http://localhost:8501`
+
+**Note:** The app works with CSV files if PostgreSQL is not available, but PostgreSQL provides significantly better performance for large datasets.
 
 ## Project Structure
 
