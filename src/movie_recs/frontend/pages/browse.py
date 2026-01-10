@@ -32,7 +32,8 @@ def render():
     
     # Year filters
     if not df_all.empty and 'release_date' in df_all.columns:
-        df_all['year'] = pd.to_datetime(df_all['release_date'], errors='coerce').dt.year
+        # Try multiple date formats to handle different date formats in datasets
+        df_all['year'] = pd.to_datetime(df_all['release_date'], errors='coerce', dayfirst=True).dt.year
         years = sorted(df_all['year'].dropna().unique().tolist())
         min_year = int(years[0]) if years else 1900
         max_year = int(years[-1]) if years else 2024
