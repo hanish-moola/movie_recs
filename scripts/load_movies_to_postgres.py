@@ -3,7 +3,14 @@ import pandas as pd
 import sys
 from pathlib import Path
 from sqlalchemy import create_engine
-from tqdm import tqdm
+
+try:
+    from tqdm import tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
+    def tqdm(iterable, **kwargs):
+        return iterable
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -125,23 +132,31 @@ def load_to_postgres(df, batch_size=1000):
         movies_data.append(movie)
     
     # Insert in batches
-    total_batches = (len(movies_data) + batch_size - 1) // batch_size
+    if HAS_TQDM:
+        pbar = tqdm(total=len(movies_data), desc="Inserting movies")
+    else:
+        print(f"Inserting {len(movies_data)} movies...")
     
-    with tqdm(total=len(movies_data), desc="Inserting movies") as pbar:
-        for i in range(0, len(movies_data), batch_size):
-            batch = movies_data[i:i + batch_size]
-            batch_df = pd.DataFrame(batch)
-            
-            # Use pandas to_sql for efficient bulk insert
-            batch_df.to_sql(
-                'movies',
-                engine,
-                if_exists='append',
-                index=False,
-                method='multi'
-            )
-            
+    for i in range(0, len(movies_data), batch_size):
+        batch = movies_data[i:i + batch_size]
+        batch_df = pd.DataFrame(batch)
+        
+        # Use pandas to_sql for efficient bulk insert
+        batch_df.to_sql(
+            'movies',
+            engine,
+            if_exists='append',
+            index=False,
+            method='multi'
+        )
+        
+        if HAS_TQDM:
             pbar.update(len(batch))
+        elif (i // batch_size + 1) % 10 == 0:
+            print(f"  Inserted {i + len(batch)}/{len(movies_data)} movies...")
+    
+    if HAS_TQDM:
+        pbar.close()
     
     print(f"\n✓ Successfully loaded {len(movies_data)} movies to PostgreSQL")
 
