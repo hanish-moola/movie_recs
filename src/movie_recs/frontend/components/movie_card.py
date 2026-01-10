@@ -51,8 +51,8 @@ def render_movie_card(movie: dict, show_favorite_button: bool = True):
             if st.button("View Details", key=f"view_{movie.get('movie_id')}"):
                 movie_id = movie.get('movie_id')
                 st.session_state.selected_movie_id = movie_id
-                # Use query params for navigation
-                st.switch_page(f"pages/06_Movie_Detail.py?movie_id={movie_id}")
+                # Navigate to detail page (movie_id stored in session state)
+                st.switch_page("pages/06_Movie_Detail.py")
         
         with col_fav:
             if show_favorite_button:
