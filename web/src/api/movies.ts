@@ -1,0 +1,110 @@
+import { mockMovies } from "../data/mockMovies";
+import { Movie, MovieDetail, MovieFilters } from "../types";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string | undefined;
+
+type MovieListResponse = {
+  items: Movie[];
+  total: number;
+};
+
+const normalizeMovie = (movie: MovieDetail): Movie => ({
+  id: movie.id,
+  title: movie.title,
+  overview: movie.overview,
+  genres: movie.genres,
+  releaseYear: movie.releaseYear,
+  rating: movie.rating,
+  language: movie.language,
+  popularity: movie.popularity,
+  posterUrl: movie.posterUrl
+});
+
+const applyFilters = (movies: MovieDetail[], filters?: MovieFilters): MovieDetail[] => {
+  if (!filters) {
+    return movies;
+  }
+
+  return movies.filter((movie) => {
+    if (filters.query) {
+      const query = filters.query.toLowerCase();
+      const inTitle = movie.title.toLowerCase().includes(query);
+      const inOverview = movie.overview.toLowerCase().includes(query);
+      const inGenres = movie.genres.some((genre) => genre.toLowerCase().includes(query));
+      if (!inTitle && !inOverview && !inGenres) {
+        return false;
+      }
+    }
+
+    if (filters.genre && !movie.genres.includes(filters.genre)) {
+      return false;
+    }
+
+    if (filters.minYear && movie.releaseYear && movie.releaseYear < filters.minYear) {
+      return false;
+    }
+
+    if (filters.maxYear && movie.releaseYear && movie.releaseYear > filters.maxYear) {
+      return false;
+    }
+
+    if (filters.minRating && movie.rating && movie.rating < filters.minRating) {
+      return false;
+    }
+
+    if (filters.language && movie.language !== filters.language) {
+      return false;
+    }
+
+    return true;
+  });
+};
+
+const fetchJson = async <T,>(path: string): Promise<T> => {
+  const response = await fetch(`${API_BASE_URL}${path}`);
+  if (!response.ok) {
+    throw new Error(`Request failed (${response.status})`);
+  }
+  return (await response.json()) as T;
+};
+
+export const getMovies = async (
+  filters?: MovieFilters,
+  offset = 0,
+  limit = 12
+): Promise<MovieListResponse> => {
+  if (!API_BASE_URL) {
+    const filtered = applyFilters(mockMovies, filters);
+    const paged = filtered.slice(offset, offset + limit);
+    return {
+      items: paged.map(normalizeMovie),
+      total: filtered.length
+    };
+  }
+
+  return fetchJson<MovieListResponse>("/movies");
+};
+
+export const getMovieById = async (movieId: string): Promise<MovieDetail> => {
+  if (!API_BASE_URL) {
+    const movie = mockMovies.find((item) => item.id === movieId);
+    if (!movie) {
+      throw new Error("Movie not found");
+    }
+    return movie;
+  }
+
+  return fetchJson<MovieDetail>(`/movies/${movieId}`);
+};
+
+export const getRecommendations = async (movieId: string): Promise<Movie[]> => {
+  if (!API_BASE_URL) {
+    const detail = await getMovieById(movieId);
+    return detail.recommendations
+      .map((rec) => mockMovies.find((item) => item.id === rec.movieId))
+      .filter(Boolean)
+      .map((movie) => normalizeMovie(movie!));
+  }
+
+  return fetchJson<Movie[]>(`/movies/${movieId}/recommendations`);
+};
