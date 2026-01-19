@@ -34,8 +34,10 @@ A personalized movie recommendation system with a Streamlit frontend.
    # Create database
    createdb movie_recs
    
-   # Load movie data
-   python scripts/load_movies_to_postgres.py
+   # Apply migrations and load movie data (idempotent)
+   export DATABASE_URL=postgres://localhost/movie_recs
+   python pipeline/migrate.py
+   python pipeline/run_pipeline.py --dataset1 raw_data/movies_dataset.csv --dsn $DATABASE_URL
    ```
    
    See [docs/POSTGRES_SETUP.md](docs/POSTGRES_SETUP.md) for detailed instructions.
@@ -75,6 +77,38 @@ See [docs/streamlit_setup.md](docs/streamlit_setup.md) for detailed setup instru
 Place your movie CSV files in `raw_data/`:
 - `movies_dataset.csv`
 - `10k_tmdb_dataset.csv`
+
+## Database Migrations and Pipeline
+
+See `migrations/README.md` and `pipeline/README.md` for details.
+
+Run migrations (uses `DATABASE_URL`):
+```bash
+export DATABASE_URL=postgres://localhost/movie_recs
+python pipeline/migrate.py
+```
+
+Run the ingestion pipeline (one dataset at a time or both):
+```bash
+python pipeline/run_pipeline.py \
+  --dataset1 raw_data/movies_dataset.csv \
+  --dataset2 raw_data/10k_tmdb_dataset.csv \
+  --dsn postgres://localhost/movie_recs
+```
+
+Load only dataset1:
+```bash
+python pipeline/run_pipeline.py \
+  --dataset1 raw_data/movies_dataset.csv \
+  --dsn postgres://localhost/movie_recs
+```
+
+Load only dataset2:
+```bash
+python pipeline/run_pipeline.py \
+  --dataset2 raw_data/10k_tmdb_dataset.csv \
+  --dsn postgres://localhost/movie_recs
+```
 
 ## License
 

@@ -62,6 +62,7 @@ poetry.lock
 data/processed/
 data/interim/
 *.csv.bak
+raw_data/movies_test_dataset.csv
 
 # Note: raw_data/*.csv files are tracked via Git LFS (see .gitattributes)
 # The .gitignore exclusion was removed to allow Git LFS to track these files

@@ -8,7 +8,7 @@ from src.movie_recs.frontend.config import (
     TMDB_DATASET_PATH,
     USE_POSTGRES
 )
-from src.movie_recs.frontend.database.postgres_schema import get_session, Movie, check_connection
+from src.movie_recs.frontend.database.postgres_schema import check_connection, get_session
 
 
 def _load_from_csv() -> pd.DataFrame:
@@ -90,26 +90,28 @@ def _load_from_postgres() -> pd.DataFrame:
     """Load movie data from PostgreSQL"""
     try:
         session = get_session()
-        movies = session.query(Movie).all()
+        sql = text(
+            """
+            SELECT
+                m.id AS movie_id,
+                m.title,
+                COALESCE(string_agg(DISTINCT g.name, ', ' ORDER BY g.name), '') AS genres,
+                COALESCE(m.overview, '') AS overview,
+                m.release_date,
+                COALESCE(m.popularity, 0) AS popularity,
+                COALESCE(m.vote_average, 0) AS vote_average,
+                COALESCE(m.vote_count, 0) AS vote_count,
+                COALESCE(m.original_language, '') AS original_language
+            FROM movies m
+            LEFT JOIN movie_genres mg ON mg.movie_id = m.id
+            LEFT JOIN genres g ON g.id = mg.genre_id
+            GROUP BY m.id
+            """
+        )
+        result = session.execute(sql)
+        df = pd.DataFrame(result.fetchall(), columns=result.keys())
         session.close()
-        
-        # Convert to DataFrame
-        movies_data = []
-        for movie in movies:
-            movies_data.append({
-                'movie_id': movie.id,
-                'title': movie.title,
-                'genres': movie.genres or '',
-                'overview': movie.overview or '',
-                'release_date': movie.release_date or '',
-                'popularity': movie.popularity or 0.0,
-                'vote_average': movie.vote_average or 0.0,
-                'vote_count': movie.vote_count or 0,
-                'original_language': movie.original_language or '',
-                'source': movie.source or 'unknown',
-            })
-        
-        return pd.DataFrame(movies_data)
+        return df
     except Exception as e:
         st.warning(f"Error loading from PostgreSQL: {e}. Falling back to CSV.")
         return pd.DataFrame()
@@ -157,76 +159,64 @@ def _search_postgres(query: str, filters: dict = None, limit: int = None, offset
     """Search movies using PostgreSQL queries"""
     try:
         session = get_session()
-        
-        # Build query
-        q = session.query(Movie)
-        
-        # Text search
+        conditions = []
+        params = {}
+
         if query:
-            query_lower = query.lower()
-            q = q.filter(
-                (Movie.title.ilike(f'%{query_lower}%')) |
-                (Movie.overview.ilike(f'%{query_lower}%')) |
-                (Movie.genres.ilike(f'%{query_lower}%'))
+            params["q"] = f"%{query.lower()}%"
+            conditions.append(
+                "(LOWER(m.title) LIKE :q OR LOWER(m.overview) LIKE :q OR LOWER(g.name) LIKE :q)"
             )
-        
-        # Apply filters
+
         if filters:
-            if 'genre' in filters and filters['genre']:
-                q = q.filter(Movie.genres.ilike(f'%{filters["genre"]}%'))
-            
-            if 'min_year' in filters and filters['min_year']:
-                q = q.filter(Movie.release_date >= f"{filters['min_year']}-01-01")
-            
-            if 'max_year' in filters and filters['max_year']:
-                q = q.filter(Movie.release_date <= f"{filters['max_year']}-12-31")
-            
-            if 'min_rating' in filters and filters['min_rating']:
-                q = q.filter(Movie.vote_average >= filters['min_rating'])
-            
-            if 'language' in filters and filters['language']:
-                q = q.filter(Movie.original_language == filters['language'])
-        
-        # Order by relevance (title match first) then popularity
+            genre = filters.get("genre") if filters else None
+            if genre:
+                params["genre"] = f"%{genre.lower()}%"
+                conditions.append("LOWER(g.name) LIKE :genre")
+
+            min_year = filters.get("min_year") if filters else None
+            if min_year:
+                params["min_date"] = f\"{min_year}-01-01\"
+                conditions.append("m.release_date >= :min_date")
+
+            max_year = filters.get("max_year") if filters else None
+            if max_year:
+                params["max_date"] = f\"{max_year}-12-31\"
+                conditions.append("m.release_date <= :max_date")
+
+            min_rating = filters.get("min_rating") if filters else None
+            if min_rating is not None:
+                params["min_rating"] = min_rating
+                conditions.append("m.vote_average >= :min_rating")
+
+            language = filters.get("language") if filters else None
+            if language:
+                params["language"] = language
+                conditions.append("m.original_language = :language")
+
+        where_clause = f\"WHERE {' AND '.join(conditions)}\" if conditions else \"\"
+        order_clause = \"ORDER BY m.popularity DESC\"
         if query:
-            from sqlalchemy import case
-            q = q.order_by(
-                case(
-                    (Movie.title.ilike(f'%{query.lower()}%'), 1),
-                    else_=0
-                ).desc(),
-                Movie.popularity.desc()
+            order_clause = (
+                \"ORDER BY CASE WHEN LOWER(m.title) LIKE :q THEN 1 ELSE 0 END DESC, \"
+                \"m.popularity DESC\"
             )
-        else:
-            q = q.order_by(Movie.popularity.desc())
-        
-        # Pagination
-        if offset > 0:
-            q = q.offset(offset)
+
+        limit_clause = \"\"
         if limit:
-            q = q.limit(limit)
-        
-        # Execute query
-        movies = q.all()
+            params[\"limit\"] = limit
+            limit_clause += \" LIMIT :limit\"
+        if offset:
+            params[\"offset\"] = offset
+            limit_clause += \" OFFSET :offset\"
+
+        sql = text(
+            f\"\"\"\n            SELECT\n                m.id AS movie_id,\n                m.title,\n                COALESCE(string_agg(DISTINCT g.name, ', ' ORDER BY g.name), '') AS genres,\n                COALESCE(m.overview, '') AS overview,\n                m.release_date,\n                COALESCE(m.popularity, 0) AS popularity,\n                COALESCE(m.vote_average, 0) AS vote_average,\n                COALESCE(m.vote_count, 0) AS vote_count,\n                COALESCE(m.original_language, '') AS original_language\n            FROM movies m\n            LEFT JOIN movie_genres mg ON mg.movie_id = m.id\n            LEFT JOIN genres g ON g.id = mg.genre_id\n            {where_clause}\n            GROUP BY m.id\n            {order_clause}\n            {limit_clause}\n            \"\"\"\n        )
+
+        result = session.execute(sql, params)
+        df = pd.DataFrame(result.fetchall(), columns=result.keys())
         session.close()
-        
-        # Convert to DataFrame
-        movies_data = []
-        for movie in movies:
-            movies_data.append({
-                'movie_id': movie.id,
-                'title': movie.title,
-                'genres': movie.genres or '',
-                'overview': movie.overview or '',
-                'release_date': movie.release_date or '',
-                'popularity': movie.popularity or 0.0,
-                'vote_average': movie.vote_average or 0.0,
-                'vote_count': movie.vote_count or 0,
-                'original_language': movie.original_language or '',
-                'source': movie.source or 'unknown',
-            })
-        
-        return pd.DataFrame(movies_data)
+        return df
     except Exception as e:
         st.warning(f"PostgreSQL search error: {e}. Falling back to CSV search.")
         return _search_csv(query, filters, limit, offset)
@@ -307,22 +297,30 @@ def get_movie_details(movie_id: str) -> dict:
     if USE_POSTGRES and check_connection():
         try:
             session = get_session()
-            movie = session.query(Movie).filter(Movie.id == str(movie_id)).first()
+            sql = text(
+                """
+                SELECT
+                    m.id AS movie_id,
+                    m.title,
+                    COALESCE(string_agg(DISTINCT g.name, ', ' ORDER BY g.name), '') AS genres,
+                    COALESCE(m.overview, '') AS overview,
+                    m.release_date,
+                    COALESCE(m.popularity, 0) AS popularity,
+                    COALESCE(m.vote_average, 0) AS vote_average,
+                    COALESCE(m.vote_count, 0) AS vote_count,
+                    COALESCE(m.original_language, '') AS original_language
+                FROM movies m
+                LEFT JOIN movie_genres mg ON mg.movie_id = m.id
+                LEFT JOIN genres g ON g.id = mg.genre_id
+                WHERE m.id = :movie_id
+                GROUP BY m.id
+                """
+            )
+            result = session.execute(sql, {"movie_id": movie_id}).mappings().first()
             session.close()
-            
-            if movie:
-                return {
-                    'movie_id': movie.id,
-                    'title': movie.title,
-                    'genres': movie.genres or '',
-                    'overview': movie.overview or '',
-                    'release_date': movie.release_date or '',
-                    'popularity': movie.popularity or 0.0,
-                    'vote_average': movie.vote_average or 0.0,
-                    'vote_count': movie.vote_count or 0,
-                    'original_language': movie.original_language or '',
-                    'source': movie.source or 'unknown',
-                }
+
+            if result:
+                return dict(result)
         except Exception:
             pass  # Fall back to CSV
     

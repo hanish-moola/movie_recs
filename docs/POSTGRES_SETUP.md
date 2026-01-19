@@ -65,17 +65,15 @@ Download and install from: https://www.postgresql.org/download/windows/
    - `raw_data/movies_dataset.csv`
    - `raw_data/10k_tmdb_dataset.csv`
 
-2. **Run the data loader script:**
+2. **Run migrations and load data (idempotent):**
    ```bash
-   python scripts/load_movies_to_postgres.py
+   export DATABASE_URL=postgres://localhost/movie_recs
+   python pipeline/migrate.py
+   python pipeline/run_pipeline.py --dataset1 raw_data/movies_dataset.csv --dsn $DATABASE_URL
+   python pipeline/run_pipeline.py --dataset2 raw_data/10k_tmdb_dataset.csv --dsn $DATABASE_URL
    ```
 
-   The script will:
-   - Check PostgreSQL connection
-   - Load and standardize data from CSV files
-   - Create database schema
-   - Insert movies in batches
-   - Show progress
+   You can load one dataset at a time or both. Re-running the pipeline will not create duplicates.
 
 ## Verification
 
@@ -140,4 +138,3 @@ For production deployments:
 - Configure backups
 - Monitor query performance
 - Consider read replicas for scaling
-

@@ -14,8 +14,8 @@ DATABASE_PATH = DATA_DIR / "user_data.db"
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
 POSTGRES_DB = os.getenv("POSTGRES_DB", "movie_recs")
-POSTGRES_USER = os.getenv("POSTGRES_USER", "postgres")
-POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "postgres")
+POSTGRES_USER = os.getenv("POSTGRES_USER", "hanish")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "")
 
 # Build PostgreSQL connection string
 POSTGRES_CONNECTION_STRING = (
