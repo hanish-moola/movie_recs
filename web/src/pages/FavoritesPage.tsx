@@ -1,6 +1,6 @@
 export default function FavoritesPage() {
   return (
-    <section className="section-card">
+    <section className="section-card animate-in">
       <div className="section-header">
         <div>
           <h2>Favorites</h2>

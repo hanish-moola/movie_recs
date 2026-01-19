@@ -1,6 +1,8 @@
+import { trackEvent } from "../utils/analytics";
+
 export default function LoginPage() {
   return (
-    <section className="section-card">
+    <section className="section-card animate-in">
       <div className="section-header">
         <div>
           <h2>Sign In</h2>
@@ -16,7 +18,11 @@ export default function LoginPage() {
           Password
           <input className="input" type="password" placeholder="••••••••" />
         </label>
-        <button className="btn btn-primary" type="button">
+        <button
+          className="btn btn-primary"
+          type="button"
+          onClick={() => trackEvent({ name: "login_attempt" })}
+        >
           Continue
         </button>
       </form>

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Movie } from "../types";
+import { trackEvent } from "../utils/analytics";
 
 const formatGenres = (genres: string[]) => {
   if (!genres.length) {
@@ -10,7 +11,7 @@ const formatGenres = (genres: string[]) => {
 
 export default function MovieCard({ movie }: { movie: Movie }) {
   return (
-    <article className="movie-card">
+    <article className="movie-card animate-in">
       <div>
         <div className="movie-title">{movie.title}</div>
         <div className="movie-meta">{formatGenres(movie.genres)}</div>
@@ -24,7 +25,12 @@ export default function MovieCard({ movie }: { movie: Movie }) {
         <Link className="btn btn-secondary" to={`/movies/${movie.id}`}>
           View Details
         </Link>
-        <button className="btn btn-primary">Save</button>
+        <button
+          className="btn btn-primary"
+          onClick={() => trackEvent({ name: "favorite_add", payload: { movieId: movie.id } })}
+        >
+          Save
+        </button>
       </div>
     </article>
   );

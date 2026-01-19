@@ -1,11 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 import { useMovie, useRecommendations } from "../api/hooks";
 import MovieCard from "../components/MovieCard";
+import LoadingGrid from "../components/LoadingGrid";
 
 export default function MovieDetailPage() {
   const { movieId } = useParams();
   const { data: movie, isLoading } = useMovie(movieId || "");
-  const { data: recs } = useRecommendations(movieId || "");
+  const { data: recs, isLoading: recsLoading } = useRecommendations(movieId || "");
 
   if (!movieId) {
     return <div className="card">Missing movie id.</div>;
@@ -24,7 +25,7 @@ export default function MovieDetailPage() {
   }
 
   return (
-    <section className="section-card">
+    <section className="section-card animate-in">
       <div className="detail-header">
         <div>
           <h2>{movie.title}</h2>
@@ -63,7 +64,9 @@ export default function MovieDetailPage() {
           <h3>Cast</h3>
           <ul className="detail-list">
             {movie.cast.map((member) => (
-              <li key={member.name}>{member.name} · {member.role}</li>
+              <li key={member.name}>
+                {member.name} · {member.role}
+              </li>
             ))}
           </ul>
         </div>
@@ -71,7 +74,9 @@ export default function MovieDetailPage() {
           <h3>Crew</h3>
           <ul className="detail-list">
             {movie.crew.map((member) => (
-              <li key={`${member.name}-${member.role}`}>{member.name} · {member.role}</li>
+              <li key={`${member.name}-${member.role}`}>
+                {member.name} · {member.role}
+              </li>
             ))}
           </ul>
         </div>
@@ -81,11 +86,15 @@ export default function MovieDetailPage() {
         <h3>Recommendations</h3>
         <div className="card-meta">Based on tone, genre, and engagement signals.</div>
       </div>
-      <div className="grid">
-        {recs?.map((rec) => (
-          <MovieCard key={rec.id} movie={rec} />
-        ))}
-      </div>
+      {recsLoading ? (
+        <LoadingGrid />
+      ) : (
+        <div className="grid">
+          {recs?.map((rec) => (
+            <MovieCard key={rec.id} movie={rec} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

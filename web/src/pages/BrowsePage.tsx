@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useMovies } from "../api/hooks";
 import { mockMovies } from "../data/mockMovies";
 import MovieCard from "../components/MovieCard";
+import LoadingGrid from "../components/LoadingGrid";
 import { MovieFilters } from "../types";
+import { trackEvent } from "../utils/analytics";
 
 const PAGE_SIZE = 9;
 
@@ -110,7 +112,7 @@ export default function BrowsePage() {
         </label>
       </div>
 
-      {isLoading && <div className="card">Loading results...</div>}
+      {isLoading && <LoadingGrid />}
 
       {!isLoading && data?.items.length === 0 && (
         <div className="card">No movies match the current filters.</div>
@@ -125,7 +127,10 @@ export default function BrowsePage() {
       <div className="pagination">
         <button
           className="btn btn-secondary"
-          onClick={() => setPage((prev) => Math.max(0, prev - 1))}
+          onClick={() => {
+            setPage((prev) => Math.max(0, prev - 1));
+            trackEvent({ name: "browse_prev_page", payload: { page } });
+          }}
           disabled={page === 0}
         >
           Previous
@@ -135,7 +140,10 @@ export default function BrowsePage() {
         </div>
         <button
           className="btn btn-secondary"
-          onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
+          onClick={() => {
+            setPage((prev) => Math.min(totalPages - 1, prev + 1));
+            trackEvent({ name: "browse_next_page", payload: { page } });
+          }}
           disabled={page >= totalPages - 1}
         >
           Next
