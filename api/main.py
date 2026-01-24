@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.config import CORS_ORIGINS
-from api.routers import movies
+from api.routers import movies, auth
 
 app = FastAPI(
     title="Movie Recommender API",
@@ -21,6 +21,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(movies.router)
+app.include_router(auth.router)
 
 
 @app.get("/health")
