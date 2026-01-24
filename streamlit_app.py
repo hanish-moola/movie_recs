@@ -1,4 +1,11 @@
-"""Main Streamlit application entry point"""
+"""
+Main Streamlit application entry point
+
+DEPRECATED: This Streamlit frontend is deprecated. Please use the React webapp instead:
+    cd web && VITE_API_BASE_URL=http://localhost:8000 npm run dev
+
+The React app with FastAPI backend provides the same functionality with better UX.
+"""
 import streamlit as st
 from pathlib import Path
 from src.movie_recs.frontend.utils.state import init_session_state
@@ -6,7 +13,7 @@ from src.movie_recs.frontend.components.auth import render_login_logout_button
 
 # Set page config
 st.set_page_config(
-    page_title="Movie Recommender",
+    page_title="Movie Recommender (Legacy)",
     page_icon="🎬",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -25,8 +32,16 @@ init_session_state()
 from src.movie_recs.frontend.database.schema import init_database
 init_database()
 
+# Deprecation warning
+st.warning(
+    "**This Streamlit app is deprecated.** "
+    "Please use the new React webapp with FastAPI backend. "
+    "See README.md for setup instructions."
+)
+
 # Navigation sidebar
 st.sidebar.title("🎬 Movie Recommender")
+st.sidebar.markdown("**(Legacy)**")
 st.sidebar.markdown("---")
 
 # Render login/logout button
