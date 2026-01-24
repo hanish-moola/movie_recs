@@ -82,7 +82,18 @@ export const getMovies = async (
     };
   }
 
-  return fetchJson<MovieListResponse>("/movies");
+  // Build query params
+  const params = new URLSearchParams();
+  params.set("offset", offset.toString());
+  params.set("limit", limit.toString());
+  if (filters?.query) params.set("query", filters.query);
+  if (filters?.genre) params.set("genre", filters.genre);
+  if (filters?.minYear) params.set("minYear", filters.minYear.toString());
+  if (filters?.maxYear) params.set("maxYear", filters.maxYear.toString());
+  if (filters?.minRating) params.set("minRating", filters.minRating.toString());
+  if (filters?.language) params.set("language", filters.language);
+
+  return fetchJson<MovieListResponse>(`/movies?${params.toString()}`);
 };
 
 export const getMovieById = async (movieId: string): Promise<MovieDetail> => {

@@ -1,5 +1,6 @@
 import { PropsWithChildren } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const navItems = [
   { label: "Home", to: "/" },
@@ -8,6 +9,14 @@ const navItems = [
 ];
 
 export default function AppShell({ children }: PropsWithChildren) {
+  const { isAuthenticated, user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/");
+  };
+
   return (
     <div className="app-shell">
       <header className="top-bar">
@@ -24,9 +33,20 @@ export default function AppShell({ children }: PropsWithChildren) {
               {item.label}
             </NavLink>
           ))}
-          <NavLink to="/login" className="nav-link nav-link-cta">
-            Sign In
-          </NavLink>
+          {isAuthenticated ? (
+            <>
+              <NavLink to="/profile" className="nav-link">
+                {user?.username}
+              </NavLink>
+              <button onClick={handleLogout} className="nav-link nav-link-cta">
+                Logout
+              </button>
+            </>
+          ) : (
+            <NavLink to="/login" className="nav-link nav-link-cta">
+              Sign In
+            </NavLink>
+          )}
         </nav>
       </header>
       <main className="page-content">{children}</main>

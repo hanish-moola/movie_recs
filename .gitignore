@@ -66,3 +66,8 @@ data/interim/
 # Large CSV files - users should add these themselves
 raw_data/*.csv
 !raw_data/.gitkeep
+
+# Node.js
+node_modules/
+web/node_modules/
+web/dist/

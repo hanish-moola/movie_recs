@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { Movie } from "../types";
 import { trackEvent } from "../utils/analytics";
+import { useAuth } from "../context/AuthContext";
+import { useFavorites } from "../context/FavoritesContext";
 
 const formatGenres = (genres: string[]) => {
   if (!genres.length) {
@@ -10,6 +12,26 @@ const formatGenres = (genres: string[]) => {
 };
 
 export default function MovieCard({ movie }: { movie: Movie }) {
+  const { isAuthenticated } = useAuth();
+  const { isFavorite, toggleFavorite } = useFavorites();
+
+  const favorited = isFavorite(movie.id);
+
+  const handleFavoriteClick = async () => {
+    if (!isAuthenticated) {
+      return;
+    }
+    try {
+      await toggleFavorite(movie.id, movie.title);
+      trackEvent({
+        name: favorited ? "favorite_remove" : "favorite_add",
+        payload: { movieId: movie.id },
+      });
+    } catch {
+      // Error handled by context
+    }
+  };
+
   return (
     <article className="movie-card animate-in">
       <div>
@@ -25,12 +47,18 @@ export default function MovieCard({ movie }: { movie: Movie }) {
         <Link className="btn btn-secondary" to={`/movies/${movie.id}`}>
           View Details
         </Link>
-        <button
-          className="btn btn-primary"
-          onClick={() => trackEvent({ name: "favorite_add", payload: { movieId: movie.id } })}
-        >
-          Save
-        </button>
+        {isAuthenticated ? (
+          <button
+            className={`btn ${favorited ? "btn-danger" : "btn-primary"}`}
+            onClick={handleFavoriteClick}
+          >
+            {favorited ? "Remove" : "Save"}
+          </button>
+        ) : (
+          <Link to="/login" className="btn btn-primary">
+            Sign in to Save
+          </Link>
+        )}
       </div>
     </article>
   );

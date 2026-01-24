@@ -37,3 +37,30 @@ export type MovieFilters = {
   minRating?: number;
   language?: string;
 };
+
+// Auth types
+export type User = {
+  id: number;
+  username: string;
+  email: string;
+  created_at: string;
+};
+
+export type AuthResponse = {
+  access_token: string;
+  token_type: string;
+};
+
+// Favorites types
+export type Favorite = {
+  id: number;
+  movie_id: string;
+  movie_title: string;
+  added_at: string;
+  movie?: Movie;
+};
+
+export type FavoriteListResponse = {
+  items: Favorite[];
+  total: number;
+};
