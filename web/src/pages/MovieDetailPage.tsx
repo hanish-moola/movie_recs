@@ -1,12 +1,29 @@
+import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMovie, useRecommendations } from "../api/hooks";
 import MovieCard from "../components/MovieCard";
 import LoadingGrid from "../components/LoadingGrid";
+import RatingWidget from "../components/RatingWidget";
+import WatchlistButton from "../components/WatchlistButton";
+import CommentForm from "../components/CommentForm";
+import CommentList from "../components/CommentList";
+import { trackEvent } from "../utils/analytics";
 
 export default function MovieDetailPage() {
   const { movieId } = useParams();
   const { data: movie, isLoading } = useMovie(movieId || "");
   const { data: recs, isLoading: recsLoading } = useRecommendations(movieId || "");
+  const [commentRefreshKey, setCommentRefreshKey] = useState(0);
+
+  // Track movie view on mount
+  useEffect(() => {
+    if (movie && movieId) {
+      trackEvent({
+        name: "movie_view",
+        payload: { movieId, title: movie.title },
+      });
+    }
+  }, [movie, movieId]);
 
   if (!movieId) {
     return <div className="card">Missing movie id.</div>;
@@ -53,9 +70,30 @@ export default function MovieDetailPage() {
           <ul className="detail-list">
             <li>Release year: {movie.releaseYear ?? "n/a"}</li>
             <li>Runtime: {movie.runtime ?? "n/a"} mins</li>
-            <li>Rating: {movie.rating?.toFixed(1) ?? "n/a"}</li>
+            <li>TMDB Rating: {movie.rating?.toFixed(1) ?? "n/a"}</li>
             <li>Language: {movie.language?.toUpperCase() ?? "n/a"}</li>
+            {movie.avg_rating !== undefined && movie.avg_rating !== null && (
+              <li>
+                Community Rating: {movie.avg_rating.toFixed(1)}/10 ({movie.rating_count} ratings)
+              </li>
+            )}
+            {movie.comment_count !== undefined && movie.comment_count > 0 && (
+              <li>{movie.comment_count} comments</li>
+            )}
           </ul>
+        </div>
+      </div>
+
+      <div className="detail-grid">
+        <div className="detail-card">
+          <h3>Your Rating</h3>
+          <RatingWidget movieId={movieId} />
+        </div>
+        <div className="detail-card">
+          <h3>Actions</h3>
+          <div className="action-buttons">
+            <WatchlistButton movieId={movieId} />
+          </div>
         </div>
       </div>
 
@@ -80,6 +118,15 @@ export default function MovieDetailPage() {
             ))}
           </ul>
         </div>
+      </div>
+
+      <div className="detail-card comments-section">
+        <h3>Comments</h3>
+        <CommentForm
+          movieId={movieId}
+          onCommentAdded={() => setCommentRefreshKey((k) => k + 1)}
+        />
+        <CommentList movieId={movieId} refreshKey={commentRefreshKey} />
       </div>
 
       <div className="section-header">

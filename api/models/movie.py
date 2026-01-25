@@ -32,6 +32,13 @@ class MovieDetail(Movie):
     cast: list[PersonCredit] = []
     crew: list[PersonCredit] = []
     recommendations: list[Recommendation] = []
+    # User-specific fields (only when authenticated)
+    user_rating: Optional[int] = None
+    in_watchlist: Optional[bool] = None
+    # Aggregate stats
+    avg_rating: Optional[float] = None
+    rating_count: int = 0
+    comment_count: int = 0
 
 
 class MovieFilters(BaseModel):
