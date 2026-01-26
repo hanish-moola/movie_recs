@@ -51,6 +51,6 @@ def render():
         st.subheader(f"Showing {len(favorites_to_show)} favorites")
         
         # Display favorites
-        for movie in favorites_to_show:
-            render_movie_card(movie, show_favorite_button=True)
+        for idx, movie in enumerate(favorites_to_show):
+            render_movie_card(movie, show_favorite_button=True, card_id=f"favorites_{idx}")
 

@@ -32,7 +32,8 @@ def render():
     
     # Year filters
     if not df_all.empty and 'release_date' in df_all.columns:
-        df_all['year'] = pd.to_datetime(df_all['release_date'], errors='coerce').dt.year
+        # Try multiple date formats to handle different date formats in datasets
+        df_all['year'] = pd.to_datetime(df_all['release_date'], errors='coerce', dayfirst=True).dt.year
         years = sorted(df_all['year'].dropna().unique().tolist())
         min_year = int(years[0]) if years else 1900
         max_year = int(years[-1]) if years else 2024
@@ -96,7 +97,7 @@ def render():
         # Display movies in grid
         for idx, (_, movie) in enumerate(results_df.iterrows()):
             movie_dict = movie.to_dict()
-            render_movie_card(movie_dict, show_favorite_button=True)
+            render_movie_card(movie_dict, show_favorite_button=True, card_id=f"browse_{st.session_state.browse_page}_{idx}")
         
         # Pagination
         col1, col2, col3 = st.columns([1, 1, 1])
