@@ -64,5 +64,11 @@ data/interim/
 *.csv.bak
 raw_data/movies_test_dataset.csv
 
-# Note: raw_data/*.csv files are tracked via Git LFS (see .gitattributes)
-# The .gitignore exclusion was removed to allow Git LFS to track these files
+# Large CSV files - users should add these themselves
+raw_data/*.csv
+!raw_data/.gitkeep
+
+# Node.js
+node_modules/
+web/node_modules/
+web/dist/

@@ -1,113 +1,83 @@
 # Movie Recommender
 
-A personalized movie recommendation system with a Streamlit frontend.
+A personalized movie recommendation system with a React frontend and FastAPI backend.
 
 ## Features
 
-- 🎬 Browse and search movies from large datasets
-- 🔐 User authentication and account management
-- ❤️ Save favorite movies
-- 📊 View personalized statistics
-- 🎯 Get movie recommendations (backend API integration coming soon)
+- Browse and search movies from large datasets
+- User authentication and account management
+- Save favorite movies
+- View personalized statistics
+- Movie recommendations
 
 ## Quick Start
 
 ### Prerequisites
 
-- Python 3.14+
-- Poetry (recommended) or pip
-- PostgreSQL (optional, for better performance)
+- Python 3.11+
+- Node.js 18+
+- Poetry
 
 ### Installation
 
-1. Install dependencies:
+1. Install Python dependencies:
    ```bash
    poetry install
    ```
 
-2. **Set up PostgreSQL (recommended):**
+2. Install React dependencies:
    ```bash
-   # Install PostgreSQL (macOS)
-   brew install postgresql@15
-   brew services start postgresql@15
-   
-   # Create database
-   createdb movie_recs
-   
-   # Apply migrations and load movie data (idempotent)
-   export DATABASE_URL=postgres://localhost/movie_recs
-   python pipeline/migrate.py
-   python pipeline/run_pipeline.py --dataset1 raw_data/movies_dataset.csv --dsn $DATABASE_URL
-   ```
-   
-   See [docs/POSTGRES_SETUP.md](docs/POSTGRES_SETUP.md) for detailed instructions.
-
-3. Activate virtual environment:
-   ```bash
-   poetry shell
+   cd web && npm install
    ```
 
-4. Run the Streamlit app:
-   ```bash
-   streamlit run streamlit_app.py
-   ```
+### Running the Application
 
-5. Open your browser to `http://localhost:8501`
+**Start the FastAPI backend:**
+```bash
+poetry run uvicorn api.main:app --reload --port 8000
+```
 
-**Note:** The app works with CSV files if PostgreSQL is not available, but PostgreSQL provides significantly better performance for large datasets.
+**Start the React frontend (in a separate terminal):**
+```bash
+cd web
+VITE_API_BASE_URL=http://localhost:8000 npm run dev
+```
+
+Open your browser to `http://localhost:5173`
 
 ## Project Structure
 
-- `streamlit_app.py` - Main application entry point
-- `pages/` - Streamlit pages (auto-loaded)
-- `src/movie_recs/frontend/` - Frontend code
-  - `pages/` - Page components
-  - `components/` - Reusable UI components
-  - `utils/` - Utility functions
-  - `database/` - Database operations
-- `data/` - Data storage (CSV files and SQLite database)
-- `docs/` - Documentation
+```
+movie_recs/
+├── api/                    # FastAPI backend
+│   ├── main.py            # App entry point
+│   ├── routers/           # API endpoints
+│   ├── services/          # Business logic
+│   └── models/            # Pydantic models
+├── web/                    # React frontend
+│   └── src/
+│       ├── pages/         # Route components
+│       ├── components/    # Shared UI
+│       ├── api/           # API clients
+│       └── context/       # React contexts
+├── raw_data/              # Movie CSV datasets
+└── data/                  # SQLite database
+```
 
-## Documentation
+## API Documentation
 
-See [docs/streamlit_setup.md](docs/streamlit_setup.md) for detailed setup instructions.
+Once the backend is running, visit `http://localhost:8000/docs` for interactive API docs.
 
 ## Data
 
-Place your movie CSV files in `raw_data/`:
-- `movies_dataset.csv`
+Place movie CSV files in `raw_data/`:
 - `10k_tmdb_dataset.csv`
 
-## Database Migrations and Pipeline
+## Legacy Streamlit App
 
-See `migrations/README.md` and `pipeline/README.md` for details.
-
-Run migrations (uses `DATABASE_URL`):
+The original Streamlit frontend is deprecated but still available:
 ```bash
-export DATABASE_URL=postgres://localhost/movie_recs
-python pipeline/migrate.py
-```
-
-Run the ingestion pipeline (one dataset at a time or both):
-```bash
-python pipeline/run_pipeline.py \
-  --dataset1 raw_data/movies_dataset.csv \
-  --dataset2 raw_data/10k_tmdb_dataset.csv \
-  --dsn postgres://localhost/movie_recs
-```
-
-Load only dataset1:
-```bash
-python pipeline/run_pipeline.py \
-  --dataset1 raw_data/movies_dataset.csv \
-  --dsn postgres://localhost/movie_recs
-```
-
-Load only dataset2:
-```bash
-python pipeline/run_pipeline.py \
-  --dataset2 raw_data/10k_tmdb_dataset.csv \
-  --dsn postgres://localhost/movie_recs
+streamlit run streamlit_app.py
 ```
 
 ## License
