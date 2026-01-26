@@ -20,13 +20,13 @@ export default function AppShell({ children }: PropsWithChildren) {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <div className="brand">
+        <NavLink to="/" className="brand">
           <span className="brand-mark">MR</span>
           <div>
-            <div className="brand-title">Movie Recommender</div>
-            <div className="brand-subtitle">Find your next favorite quickly.</div>
+            <div className="brand-title">MOVIE RECOMMENDER</div>
+            <div className="brand-subtitle">Your cinema universe awaits</div>
           </div>
-        </div>
+        </NavLink>
         <nav className="nav-links">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} className="nav-link">
@@ -51,8 +51,8 @@ export default function AppShell({ children }: PropsWithChildren) {
       </header>
       <main className="page-content">{children}</main>
       <footer className="footer">
-        <div>Built for discovery, powered by rich metadata.</div>
-        <div>Version 0.1</div>
+        <div>Made for movie lovers, by movie lovers</div>
+        <div>v0.1 Beta</div>
       </footer>
     </div>
   );

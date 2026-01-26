@@ -10,10 +10,10 @@ export default function HomePage() {
   return (
     <section className="section-card hero animate-in">
       <div>
-        <h1>Find the films that match your mood.</h1>
+        <h1>DISCOVER YOUR NEXT OBSESSION.</h1>
         <p>
-          Explore a curated experience that blends rich metadata with smart recommendations.
-          Browse the catalog, dig into details, and save the stories you love.
+          Dive into a world of cinema magic. Explore thousands of films,
+          uncover hidden gems, and build your ultimate watchlist.
         </p>
         <div className="hero-actions">
           <Link
@@ -21,14 +21,15 @@ export default function HomePage() {
             to="/browse"
             onClick={() => trackEvent({ name: "hero_browse_click" })}
           >
-            Start Browsing
+            Explore Now
           </Link>
-          <button
+          <Link
             className="btn btn-secondary"
+            to="/login"
             onClick={() => trackEvent({ name: "hero_how_it_works" })}
           >
-            See How It Works
-          </button>
+            Join Free
+          </Link>
         </div>
       </div>
       {isLoading ? (
