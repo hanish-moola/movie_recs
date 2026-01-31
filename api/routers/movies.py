@@ -1,6 +1,6 @@
 """Movies API endpoints"""
 from fastapi import APIRouter, Query, HTTPException, Depends
-from api.models.movie import Movie, MovieDetail, MovieFilters, MovieListResponse
+from api.models.movie import Movie, MovieDetail, MovieFilters, MovieListResponse, Language
 from api.models.auth import TokenData
 from api.dependencies import get_current_user_optional
 from api.services.movie_service import (
@@ -47,9 +47,9 @@ def list_genres():
     return get_unique_genres()
 
 
-@router.get("/languages", response_model=list[str])
+@router.get("/languages", response_model=list[Language])
 def list_languages():
-    """Get all unique languages"""
+    """Get all unique languages with code and display name"""
     return get_unique_languages()
 
 

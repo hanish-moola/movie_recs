@@ -53,3 +53,8 @@ class MovieFilters(BaseModel):
 class MovieListResponse(BaseModel):
     items: list[Movie]
     total: int
+
+
+class Language(BaseModel):
+    code: str
+    name: str
