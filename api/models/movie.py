@@ -22,6 +22,7 @@ class Movie(BaseModel):
     releaseYear: Optional[int] = None
     rating: Optional[float] = None
     language: Optional[str] = None
+    languageName: Optional[str] = None
     popularity: Optional[float] = None
     posterUrl: Optional[str] = None
 

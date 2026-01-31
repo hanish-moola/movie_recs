@@ -6,6 +6,7 @@ export type Movie = {
   releaseYear?: number;
   rating?: number;
   language?: string;
+  languageName?: string;
   popularity?: number;
   posterUrl?: string;
 };

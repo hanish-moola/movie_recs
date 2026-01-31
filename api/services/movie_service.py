@@ -276,6 +276,7 @@ def _parse_runtime(runtime_val) -> int | None:
 def _row_to_movie(row) -> Movie:
     """Convert DataFrame row to Movie model"""
     genres_raw = row.get('genres', '')
+    lang_code = row.get('original_language') if pd.notna(row.get('original_language')) else None
     return Movie(
         id=str(row.get('movie_id', '')),
         title=row.get('title', 'Unknown'),
@@ -283,7 +284,8 @@ def _row_to_movie(row) -> Movie:
         genres=_parse_genres(genres_raw),
         releaseYear=_extract_year(row.get('release_date')),
         rating=float(row['vote_average']) if pd.notna(row.get('vote_average')) else None,
-        language=row.get('original_language') if pd.notna(row.get('original_language')) else None,
+        language=lang_code,
+        languageName=get_language_name(lang_code) if lang_code else None,
         popularity=float(row['popularity']) if pd.notna(row.get('popularity')) else None,
         posterUrl=None,
     )
@@ -369,6 +371,7 @@ def get_movie_by_id(movie_id: str) -> MovieDetail | None:
     credits_raw = row.get('credits', '')
     tagline_raw = row.get('tagline')
     runtime_raw = row.get('runtime')
+    lang_code = row.get('original_language') if pd.notna(row.get('original_language')) else None
 
     # Parse cast from credits column
     cast = _parse_credits(credits_raw, limit=10)
@@ -383,7 +386,8 @@ def get_movie_by_id(movie_id: str) -> MovieDetail | None:
         genres=_parse_genres(genres_raw),
         releaseYear=_extract_year(row.get('release_date')),
         rating=float(row['vote_average']) if pd.notna(row.get('vote_average')) else None,
-        language=row.get('original_language') if pd.notna(row.get('original_language')) else None,
+        language=lang_code,
+        languageName=get_language_name(lang_code) if lang_code else None,
         popularity=float(row['popularity']) if pd.notna(row.get('popularity')) else None,
         posterUrl=None,
         tagline=tagline,

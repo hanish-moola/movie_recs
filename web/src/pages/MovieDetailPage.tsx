@@ -71,7 +71,7 @@ export default function MovieDetailPage() {
             <li>Release year: {movie.releaseYear ?? "n/a"}</li>
             <li>Runtime: {movie.runtime ?? "n/a"} mins</li>
             <li>TMDB Rating: {movie.rating?.toFixed(1) ?? "n/a"}</li>
-            <li>Language: {movie.language?.toUpperCase() ?? "n/a"}</li>
+            <li>Language: {movie.languageName ?? movie.language?.toUpperCase() ?? "n/a"}</li>
             {movie.avg_rating !== undefined && movie.avg_rating !== null && (
               <li>
                 Community Rating: {movie.avg_rating.toFixed(1)}/10 ({movie.rating_count} ratings)
