@@ -1,5 +1,5 @@
 import { useState, FormEvent } from "react";
-import { useNavigate, useLocation, Navigate } from "react-router-dom";
+import { useNavigate, useLocation, Navigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { trackEvent } from "../utils/analytics";
 
@@ -136,6 +136,11 @@ export default function LoginPage() {
           <button className="btn btn-primary" type="submit" disabled={isLoading}>
             {isLoading ? "Signing in..." : "Sign In"}
           </button>
+          <p style={{ marginTop: "1rem", textAlign: "center" }}>
+            <Link to="/forgot-password" className="link">
+              Forgot password?
+            </Link>
+          </p>
         </form>
       ) : (
         <form className="auth-form" onSubmit={handleSignup}>
