@@ -1,5 +1,6 @@
 """Authentication service - ported from Streamlit utils/auth.py"""
 import bcrypt
+import secrets
 from datetime import datetime, timedelta, timezone
 from jose import jwt, JWTError
 from api.config import JWT_SECRET, JWT_ALGORITHM, JWT_EXPIRATION_HOURS
@@ -127,3 +128,92 @@ def authenticate_user(username_or_email: str, password: str) -> dict | None:
         return None
 
     return user
+
+
+def create_password_reset_token(email: str) -> str | None:
+    """Create a password reset token for a user by email.
+    Returns the token if user exists, None otherwise.
+    """
+    user = get_user_by_email(email)
+    if not user:
+        return None
+
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO password_reset_tokens (user_id, token, expires_at)
+               VALUES (?, ?, ?)""",
+            (user['id'], token, expires_at.isoformat())
+        )
+        conn.commit()
+
+    return token
+
+
+def validate_reset_token(token: str) -> dict | None:
+    """Validate a password reset token.
+    Returns user info if token is valid, None otherwise.
+    """
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT prt.user_id, prt.expires_at, prt.used, u.username, u.email
+               FROM password_reset_tokens prt
+               JOIN users u ON prt.user_id = u.id
+               WHERE prt.token = ?""",
+            (token,)
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            return None
+
+        # Check if token is used
+        if row['used']:
+            return None
+
+        # Check if token is expired
+        expires_at = datetime.fromisoformat(row['expires_at'])
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) > expires_at:
+            return None
+
+        return {
+            'user_id': row['user_id'],
+            'username': row['username'],
+            'email': row['email']
+        }
+
+
+def reset_password(token: str, new_password: str) -> bool:
+    """Reset a user's password using a valid reset token.
+    Returns True if successful, False otherwise.
+    """
+    token_data = validate_reset_token(token)
+    if not token_data:
+        return False
+
+    password_hash = hash_password(new_password)
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        # Update user's password
+        cursor.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (password_hash, token_data['user_id'])
+        )
+
+        # Mark token as used
+        cursor.execute(
+            "UPDATE password_reset_tokens SET used = 1 WHERE token = ?",
+            (token,)
+        )
+
+        conn.commit()
+
+    return True
