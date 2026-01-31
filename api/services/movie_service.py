@@ -253,6 +253,26 @@ def _parse_genres(genres_str: str) -> list[str]:
     return [genres_str.strip()] if genres_str.strip() else []
 
 
+def _parse_credits(credits_str: str, limit: int = 10) -> list[PersonCredit]:
+    """Parse credits string to list of PersonCredit objects"""
+    if not credits_str or pd.isna(credits_str):
+        return []
+    # Credits are dash-separated names
+    names = [name.strip() for name in credits_str.split('-') if name.strip()]
+    # Return up to limit cast members
+    return [PersonCredit(name=name, role="Cast") for name in names[:limit]]
+
+
+def _parse_runtime(runtime_val) -> int | None:
+    """Parse runtime value to integer"""
+    if pd.isna(runtime_val):
+        return None
+    try:
+        return int(float(runtime_val))
+    except (ValueError, TypeError):
+        return None
+
+
 def _row_to_movie(row) -> Movie:
     """Convert DataFrame row to Movie model"""
     genres_raw = row.get('genres', '')
@@ -346,6 +366,15 @@ def get_movie_by_id(movie_id: str) -> MovieDetail | None:
 
     row = movie.iloc[0]
     genres_raw = row.get('genres', '')
+    credits_raw = row.get('credits', '')
+    tagline_raw = row.get('tagline')
+    runtime_raw = row.get('runtime')
+
+    # Parse cast from credits column
+    cast = _parse_credits(credits_raw, limit=10)
+
+    # Extract tagline
+    tagline = str(tagline_raw).strip() if pd.notna(tagline_raw) and str(tagline_raw).strip() else None
 
     return MovieDetail(
         id=str(row.get('movie_id', '')),
@@ -357,10 +386,10 @@ def get_movie_by_id(movie_id: str) -> MovieDetail | None:
         language=row.get('original_language') if pd.notna(row.get('original_language')) else None,
         popularity=float(row['popularity']) if pd.notna(row.get('popularity')) else None,
         posterUrl=None,
-        tagline=None,
-        runtime=None,
-        cast=[],
-        crew=[],
+        tagline=tagline,
+        runtime=_parse_runtime(runtime_raw),
+        cast=cast,
+        crew=[],  # No crew data in CSV
         recommendations=[],
     )
 
