@@ -1,5 +1,5 @@
 import { mockMovies } from "../data/mockMovies";
-import { Movie, MovieDetail, MovieFilters } from "../types";
+import { Language, Movie, MovieDetail, MovieFilters } from "../types";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string | undefined;
 
@@ -118,4 +118,23 @@ export const getRecommendations = async (movieId: string): Promise<Movie[]> => {
   }
 
   return fetchJson<Movie[]>(`/movies/${movieId}/recommendations`);
+};
+
+export const getGenres = async (): Promise<string[]> => {
+  if (!API_BASE_URL) {
+    const all = mockMovies.flatMap((movie) => movie.genres);
+    return Array.from(new Set(all)).sort();
+  }
+
+  return fetchJson<string[]>("/movies/genres");
+};
+
+export const getLanguages = async (): Promise<Language[]> => {
+  if (!API_BASE_URL) {
+    const all = mockMovies.map((movie) => movie.language).filter(Boolean) as string[];
+    const unique = Array.from(new Set(all)).sort();
+    return unique.map((code) => ({ code, name: code }));
+  }
+
+  return fetchJson<Language[]>("/movies/languages");
 };

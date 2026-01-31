@@ -45,6 +45,11 @@ export type MovieFilters = {
   language?: string;
 };
 
+export type Language = {
+  code: string;
+  name: string;
+};
+
 // Auth types
 export type User = {
   id: number;

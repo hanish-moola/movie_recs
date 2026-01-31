@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMovies } from "../api/hooks";
-import { mockMovies } from "../data/mockMovies";
+import { useEffect, useState } from "react";
+import { useGenres, useLanguages, useMovies } from "../api/hooks";
 import MovieCard from "../components/MovieCard";
 import LoadingGrid from "../components/LoadingGrid";
 import { MovieFilters } from "../types";
@@ -17,15 +16,11 @@ export default function BrowsePage() {
   const [maxYear, setMaxYear] = useState(2024);
   const [page, setPage] = useState(0);
 
-  const genres = useMemo(() => {
-    const all = mockMovies.flatMap((movie) => movie.genres);
-    return ["All", ...Array.from(new Set(all)).sort()];
-  }, []);
+  const { data: genresData } = useGenres();
+  const { data: languagesData } = useLanguages();
 
-  const languages = useMemo(() => {
-    const all = mockMovies.map((movie) => movie.language || "unknown");
-    return ["All", ...Array.from(new Set(all)).sort()];
-  }, []);
+  const genres = ["All", ...(genresData ?? [])];
+  const languages = [{ code: "All", name: "All" }, ...(languagesData ?? [])];
 
   const filters: MovieFilters = {
     query: query.trim() || undefined,
@@ -33,7 +28,7 @@ export default function BrowsePage() {
     minRating: minRating > 0 ? minRating : undefined,
     minYear,
     maxYear,
-    language: language === "All" ? undefined : language
+    language: language === "All" ? undefined : language // language stores the code
   };
 
   useEffect(() => {
@@ -74,9 +69,9 @@ export default function BrowsePage() {
           value={language}
           onChange={(event) => setLanguage(event.target.value)}
         >
-          {languages.map((item) => (
-            <option key={item} value={item}>
-              {item}
+          {languages.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.name}
             </option>
           ))}
         </select>

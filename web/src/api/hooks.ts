@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getMovieById, getMovies, getRecommendations } from "./movies";
+import { getGenres, getLanguages, getMovieById, getMovies, getRecommendations } from "./movies";
 import { MovieFilters } from "../types";
 
 export const useMovies = (filters?: MovieFilters, offset = 0, limit = 12) => {
@@ -20,5 +20,21 @@ export const useRecommendations = (movieId: string) => {
   return useQuery({
     queryKey: ["recommendations", movieId],
     queryFn: () => getRecommendations(movieId)
+  });
+};
+
+export const useGenres = () => {
+  return useQuery({
+    queryKey: ["genres"],
+    queryFn: getGenres,
+    staleTime: 1000 * 60 * 60 // Cache for 1 hour
+  });
+};
+
+export const useLanguages = () => {
+  return useQuery({
+    queryKey: ["languages"],
+    queryFn: getLanguages,
+    staleTime: 1000 * 60 * 60 // Cache for 1 hour
   });
 };
