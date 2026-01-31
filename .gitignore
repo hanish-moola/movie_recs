@@ -62,6 +62,7 @@ poetry.lock
 data/processed/
 data/interim/
 *.csv.bak
+raw_data/movies_test_dataset.csv
 
 # Large CSV files - users should add these themselves
 raw_data/*.csv

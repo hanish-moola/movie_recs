@@ -40,7 +40,7 @@ def render_user_statistics(user_id: int):
     
     # Favorite years
     if 'release_date' in df.columns:
-        df['year'] = pd.to_datetime(df['release_date'], errors='coerce').dt.year
+        df['year'] = pd.to_datetime(df['release_date'], errors='coerce', dayfirst=True).dt.year
         year_counts = df['year'].value_counts().sort_index()
         
         if not year_counts.empty:
