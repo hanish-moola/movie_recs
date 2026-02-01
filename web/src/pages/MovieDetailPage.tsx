@@ -1,19 +1,40 @@
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMovie, useRecommendations } from "../api/hooks";
-import MovieCard from "../components/MovieCard";
-import LoadingGrid from "../components/LoadingGrid";
+import RecommendationsCarousel from "../components/RecommendationsCarousel";
 import RatingWidget from "../components/RatingWidget";
 import WatchlistButton from "../components/WatchlistButton";
 import CommentForm from "../components/CommentForm";
 import CommentList from "../components/CommentList";
+import { useAuth } from "../context/AuthContext";
+import { useFavorites } from "../context/FavoritesContext";
 import { trackEvent } from "../utils/analytics";
 
 export default function MovieDetailPage() {
   const { movieId } = useParams();
+  const { isAuthenticated } = useAuth();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const { data: movie, isLoading } = useMovie(movieId || "");
-  const { data: recs, isLoading: recsLoading } = useRecommendations(movieId || "");
+  const { data: recs, isLoading: recsLoading } = useRecommendations(
+    movieId || "",
+    { enabled: isAuthenticated && !!movieId }
+  );
   const [commentRefreshKey, setCommentRefreshKey] = useState(0);
+
+  const favorited = movieId ? isFavorite(movieId) : false;
+
+  const handleFavoriteClick = async () => {
+    if (!isAuthenticated || !movieId || !movie) return;
+    try {
+      await toggleFavorite(movieId, movie.title);
+      trackEvent({
+        name: favorited ? "favorite_remove" : "favorite_add",
+        payload: { movieId },
+      });
+    } catch {
+      // Error handled by context
+    }
+  };
 
   // Track movie view on mount
   useEffect(() => {
@@ -93,6 +114,18 @@ export default function MovieDetailPage() {
           <h3>Actions</h3>
           <div className="action-buttons">
             <WatchlistButton movieId={movieId} />
+            {isAuthenticated ? (
+              <button
+                className={`btn ${favorited ? "btn-danger" : "btn-primary"}`}
+                onClick={handleFavoriteClick}
+              >
+                {favorited ? "Remove from Favorites" : "Add to Favorites"}
+              </button>
+            ) : (
+              <Link to="/login" className="btn btn-primary">
+                Sign in to Save
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -129,18 +162,17 @@ export default function MovieDetailPage() {
         <CommentList movieId={movieId} refreshKey={commentRefreshKey} />
       </div>
 
-      <div className="section-header">
-        <h3>Recommendations</h3>
-        <div className="card-meta">Based on tone, genre, and engagement signals.</div>
-      </div>
-      {recsLoading ? (
-        <LoadingGrid />
-      ) : (
-        <div className="grid">
-          {recs?.map((rec) => (
-            <MovieCard key={rec.id} movie={rec} />
-          ))}
-        </div>
+      {isAuthenticated && (recsLoading || (recs && recs.length > 0)) && (
+        <>
+          <div className="section-header">
+            <h3>Recommendations</h3>
+            <div className="card-meta">Based on tone, genre, and engagement signals.</div>
+          </div>
+          <RecommendationsCarousel
+            recommendations={recs ?? []}
+            isLoading={recsLoading}
+          />
+        </>
       )}
     </section>
   );
