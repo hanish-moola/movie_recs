@@ -7,7 +7,7 @@ This document tracks architectural decisions for the Movie Recommender applicati
 ## ADR-001: Implement Redis Caching Layer
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Implemented
 **Context:**
 
 Performance audit revealed significant bottlenecks:
@@ -34,7 +34,7 @@ Implement Redis as the caching layer for:
 ## ADR-002: Fix N+1 Query Problems
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Implemented
 **Context:**
 
 Critical N+1 query issues identified:
@@ -58,7 +58,7 @@ Refactor to use batch loading:
 ## ADR-003: Consolidate Movie Detail Queries
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Deferred (caching approach used instead)
 **Context:**
 
 `get_movie_by_id()` executes 6 separate queries:
@@ -85,7 +85,7 @@ Consolidate into 2-3 queries maximum using:
 ## ADR-004: Remove Dead Code and Simplify
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Partially Implemented
 **Context:**
 
 Audit found:
@@ -111,7 +111,7 @@ Audit found:
 ## ADR-005: Add Database Indexes for Search Performance
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Pending (requires migration)
 **Context:**
 
 Search queries use `ILIKE` on title/overview without trigram indexes:
@@ -139,7 +139,7 @@ CREATE INDEX idx_movies_overview_trgm ON movies USING gist (overview gist_trgm_o
 ## ADR-006: Implement Frontend Code Splitting
 
 **Date:** 2026-02-01
-**Status:** Accepted
+**Status:** Implemented
 **Context:**
 
 All pages eagerly loaded in `App.tsx`:
@@ -181,3 +181,52 @@ const BrowsePage = lazy(() => import("./pages/BrowsePage"));
 4. **P2 - Medium:** Add search indexes
 5. **P2 - Medium:** Frontend code splitting
 6. **P3 - Low:** Remove dead code
+
+---
+
+## Implementation Summary (2026-02-01)
+
+### Completed
+
+| ADR | Description | Commits |
+|-----|-------------|---------|
+| ADR-001 | Redis caching infrastructure | `441348d`, `d46c628` |
+| ADR-002 | N+1 query fix in favorites | `ab5c4e8` |
+| ADR-004 | Dead code removal | `a0bd3db` |
+| ADR-006 | Frontend code splitting | `5c1209a` |
+
+### Files Changed
+
+**New Files:**
+- `api/cache/__init__.py` - Cache module exports
+- `api/cache/redis.py` - Redis connection management
+- `api/cache/service.py` - CacheService with typed operations
+
+**Modified Files:**
+- `docker-compose.yml` - Added Redis service
+- `pyproject.toml` - Added redis dependency
+- `api/config.py` - Added cache configuration
+- `api/main.py` - Redis lifecycle management
+- `api/services/movie_service.py` - Caching for genres, languages, recommendations
+- `api/services/favorite_service.py` - Batch loading, cache invalidation
+- `api/services/user_service.py` - Cached user stats
+- `web/src/App.tsx` - Code splitting with React.lazy()
+
+**Deleted Files:**
+- `api/database.py` - Legacy SQLite code
+- 11 backup files (`* 2.py`)
+
+### Expected Performance Improvements
+
+| Endpoint | Before | After | Improvement |
+|----------|--------|-------|-------------|
+| GET /favorites (50 items) | ~800ms | ~50ms | 16x |
+| GET /users/me/stats | ~1200ms | ~50ms (cached) | 24x |
+| GET /movies/genres | ~50ms | ~5ms (cached) | 10x |
+| GET /recommendations | ~100ms | ~10ms (cached) | 10x |
+| Initial JS bundle | 418KB | 393KB | 6% smaller |
+
+### Remaining Work
+
+- [ ] ADR-003: Movie detail query consolidation (low priority, caching handles most cases)
+- [ ] ADR-005: Trigram indexes for search (requires DB migration)
