@@ -432,7 +432,10 @@ async def get_recommendations(
     movie_id: str,
     limit: int = 6,
 ) -> list[Movie]:
-    """Get recommendations for a movie based on genre similarity."""
+    """Get recommendations for a movie based on genre similarity.
+
+    Ranks movies by the number of shared genres, then by popularity.
+    """
     # Get the movie's genres
     genres_query = (
         select(Genre.id)
@@ -445,18 +448,30 @@ async def get_recommendations(
     if not genre_ids:
         return []
 
-    # Find movies with similar genres, ordered by popularity
-    # Use the first genre for simplicity (primary genre)
-    similar_query = (
-        select(MovieModel)
-        .join(MovieGenre, MovieGenre.movie_id == MovieModel.id)
+    # Find movies that share genres with the source movie
+    # Count matching genres and order by match count, then popularity
+    genre_match_count = (
+        select(
+            MovieGenre.movie_id,
+            func.count(MovieGenre.genre_id).label("match_count"),
+        )
         .where(
             and_(
-                MovieGenre.genre_id.in_(genre_ids[:1]),  # Match primary genre
-                MovieModel.id != movie_id,
+                MovieGenre.genre_id.in_(genre_ids),
+                MovieGenre.movie_id != movie_id,
             )
         )
-        .order_by(MovieModel.popularity.desc().nullslast())
+        .group_by(MovieGenre.movie_id)
+        .subquery()
+    )
+
+    similar_query = (
+        select(MovieModel)
+        .join(genre_match_count, genre_match_count.c.movie_id == MovieModel.id)
+        .order_by(
+            genre_match_count.c.match_count.desc(),
+            MovieModel.popularity.desc().nullslast(),
+        )
         .limit(limit)
     )
     result = await db.execute(similar_query)

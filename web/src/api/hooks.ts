@@ -16,10 +16,14 @@ export const useMovie = (movieId: string) => {
   });
 };
 
-export const useRecommendations = (movieId: string) => {
+export const useRecommendations = (
+  movieId: string,
+  options?: { enabled?: boolean }
+) => {
   return useQuery({
     queryKey: ["recommendations", movieId],
-    queryFn: () => getRecommendations(movieId)
+    queryFn: () => getRecommendations(movieId),
+    enabled: options?.enabled ?? true,
   });
 };
 
