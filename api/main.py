@@ -6,16 +6,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import CORS_ORIGINS
 from api.db.connection import init_db, close_db
+from api.cache import init_redis, close_redis, get_redis
 from api.routers import movies, auth, favorites, users, ratings, watchlist, comments
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan handler for database initialization and cleanup."""
-    # Startup: Initialize database connection pool
+    """Application lifespan handler for database and cache initialization."""
+    # Startup: Initialize database and cache
     await init_db()
+    await init_redis()
     yield
-    # Shutdown: Close database connection pool
+    # Shutdown: Close connections
+    await close_redis()
     await close_db()
 
 
@@ -48,4 +51,9 @@ app.include_router(comments.router)
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy"}
+    redis = get_redis()
+    cache_status = "connected" if redis else "disabled"
+    return {
+        "status": "healthy",
+        "cache": cache_status,
+    }

@@ -26,6 +26,17 @@ DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
 DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
 DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "30"))
 
+# Redis cache settings
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+CACHE_ENABLED = os.getenv("CACHE_ENABLED", "true").lower() == "true"
+
+# Cache TTL settings (in seconds)
+CACHE_TTL_GENRES = int(os.getenv("CACHE_TTL_GENRES", "3600"))  # 1 hour
+CACHE_TTL_LANGUAGES = int(os.getenv("CACHE_TTL_LANGUAGES", "3600"))  # 1 hour
+CACHE_TTL_MOVIE_DETAIL = int(os.getenv("CACHE_TTL_MOVIE_DETAIL", "900"))  # 15 min
+CACHE_TTL_RECOMMENDATIONS = int(os.getenv("CACHE_TTL_RECOMMENDATIONS", "1800"))  # 30 min
+CACHE_TTL_USER_STATS = int(os.getenv("CACHE_TTL_USER_STATS", "300"))  # 5 min
+
 # Movie data paths
 MOVIES_DATASET_PATH = RAW_DATA_DIR / "movies_dataset.csv"
 TMDB_DATASET_PATH = RAW_DATA_DIR / "10k_tmdb_dataset.csv"

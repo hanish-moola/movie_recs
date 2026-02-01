@@ -23,6 +23,8 @@ dependencies = [
     "alembic>=1.13.0",
     # ML embeddings (optional, for vector search)
     "sentence-transformers>=2.2.0",
+    # Caching
+    "redis>=5.0.0",
 ]
 
 
