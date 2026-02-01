@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.models import User
 from api.services.auth_service import hash_password, verify_password, get_user_by_id
 from api.services.favorite_service import get_favorites
+from api.cache import cache_service
 
 
 async def update_email(
@@ -67,7 +68,12 @@ async def delete_account(db: AsyncSession, user_id: int, password: str) -> bool:
 
 
 async def get_user_stats(db: AsyncSession, user_id: int) -> dict:
-    """Get aggregated stats for user's favorites."""
+    """Get aggregated stats for user's favorites (cached 5 min)."""
+    # Try cache first
+    cached = await cache_service.get_user_stats(user_id)
+    if cached is not None:
+        return cached
+
     favorites = await get_favorites(db, user_id)
 
     if not favorites:
@@ -113,7 +119,7 @@ async def get_user_stats(db: AsyncSession, user_id: int) -> dict:
 
     avg_rating = sum(ratings) / len(ratings) if ratings else None
 
-    return {
+    stats = {
         "total_favorites": len(favorites),
         "genre_counts": dict(
             sorted(genre_counts.items(), key=lambda x: x[1], reverse=True)[:10]
@@ -122,3 +128,8 @@ async def get_user_stats(db: AsyncSession, user_id: int) -> dict:
         "average_rating": round(avg_rating, 2) if avg_rating else None,
         "rating_distribution": rating_dist,
     }
+
+    # Cache the result
+    await cache_service.set_user_stats(user_id, stats)
+
+    return stats
