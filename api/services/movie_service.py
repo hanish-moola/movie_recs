@@ -1,10 +1,12 @@
 """Movie data service using PostgreSQL."""
+import logging
 from typing import Optional
 
 from sqlalchemy import func, select, and_, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from api.cache import cache_service
 from api.db.models import (
     Movie as MovieModel,
     Genre,
@@ -432,10 +434,15 @@ async def get_recommendations(
     movie_id: str,
     limit: int = 6,
 ) -> list[Movie]:
-    """Get recommendations for a movie based on genre similarity.
+    """Get recommendations for a movie based on genre similarity (cached 30 min).
 
     Ranks movies by the number of shared genres, then by popularity.
     """
+    # Try cache first
+    cached = await cache_service.get_recommendations(movie_id)
+    if cached is not None:
+        return [Movie(**m) for m in cached]
+
     # Get the movie's genres
     genres_query = (
         select(Genre.id)
@@ -494,19 +501,47 @@ async def get_recommendations(
     else:
         genres_by_movie = {}
 
-    return [_model_to_movie(m, genres_by_movie.get(m.id, [])) for m in movies]
+    recommendations = [_model_to_movie(m, genres_by_movie.get(m.id, [])) for m in movies]
+
+    # Cache the result
+    await cache_service.set_recommendations(
+        movie_id,
+        [r.model_dump() for r in recommendations]
+    )
+
+    return recommendations
 
 
 async def get_unique_genres(db: AsyncSession) -> list[str]:
-    """Get list of unique genres."""
+    """Get list of unique genres (cached for 1 hour)."""
+    # Try cache first
+    cached = await cache_service.get_genres()
+    if cached is not None:
+        return cached
+
+    # Fetch from database
     query = select(Genre.name).order_by(Genre.name)
     result = await db.execute(query)
-    return [row[0] for row in result]
+    genres = [row[0] for row in result]
+
+    # Cache the result
+    await cache_service.set_genres(genres)
+    return genres
 
 
 async def get_unique_languages(db: AsyncSession) -> list[Language]:
-    """Get list of unique languages with code and name."""
+    """Get list of unique languages with code and name (cached for 1 hour)."""
+    # Try cache first
+    cached = await cache_service.get_languages()
+    if cached is not None:
+        return [Language(**lang) for lang in cached]
+
+    # Fetch from database
     query = select(LanguageModel).order_by(LanguageModel.name)
     result = await db.execute(query)
     languages = result.scalars().all()
-    return [Language(code=lang.code, name=lang.name) for lang in languages]
+    language_list = [Language(code=lang.code, name=lang.name) for lang in languages]
+
+    # Cache the result (as dicts for JSON serialization)
+    await cache_service.set_languages([l.model_dump() for l in language_list])
+    return language_list
