@@ -1,6 +1,9 @@
-"""Authentication API endpoints"""
+"""Authentication API endpoints."""
 from fastapi import APIRouter, HTTPException, status, Depends
-from sqlite3 import IntegrityError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.db.connection import get_db
 from api.models.auth import (
     UserCreate,
     UserLogin,
@@ -25,10 +28,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def signup(user_data: UserCreate):
-    """Register a new user"""
+async def signup(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
+    """Register a new user."""
     try:
-        user = create_user(
+        user = await create_user(
+            db,
             username=user_data.username,
             email=user_data.email,
             password=user_data.password,
@@ -38,24 +42,22 @@ def signup(user_data: UserCreate):
         error_msg = str(e).lower()
         if "username" in error_msg:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Username already exists"
+                status_code=status.HTTP_409_CONFLICT, detail="Username already exists"
             )
         elif "email" in error_msg:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Email already exists"
+                status_code=status.HTTP_409_CONFLICT, detail="Email already exists"
             )
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User already exists"
+            status_code=status.HTTP_409_CONFLICT, detail="User already exists"
         )
 
 
 @router.post("/login", response_model=Token)
-def login(credentials: UserLogin):
-    """Authenticate user and return JWT token"""
-    user = authenticate_user(
+async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
+    """Authenticate user and return JWT token."""
+    user = await authenticate_user(
+        db,
         username_or_email=credentials.username_or_email,
         password=credentials.password,
     )
@@ -68,38 +70,41 @@ def login(credentials: UserLogin):
         )
 
     access_token = create_access_token(
-        user_id=user['id'],
-        username=user['username'],
-        email=user['email'],
+        user_id=user["id"],
+        username=user["username"],
+        email=user["email"],
     )
 
     return Token(access_token=access_token)
 
 
 @router.get("/me", response_model=UserResponse)
-def get_me(current_user: TokenData = Depends(get_current_user)):
-    """Get current authenticated user"""
-    user = get_user_by_id(current_user.user_id)
+async def get_me(
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get current authenticated user."""
+    user = await get_user_by_id(db, current_user.user_id)
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
     return UserResponse(
-        id=user['id'],
-        username=user['username'],
-        email=user['email'],
-        created_at=user['created_at'],
+        id=user["id"],
+        username=user["username"],
+        email=user["email"],
+        created_at=user["created_at"],
     )
 
 
 @router.post("/forgot-password")
-def forgot_password(request: PasswordResetRequest):
+async def forgot_password(request: PasswordResetRequest, db: AsyncSession = Depends(get_db)):
     """Request a password reset link.
+
     Always returns success to prevent email enumeration.
     """
-    token = create_password_reset_token(request.email)
+    token = await create_password_reset_token(db, request.email)
 
     if token:
         # Print reset link to server console
@@ -111,26 +116,29 @@ def forgot_password(request: PasswordResetRequest):
         print(f"Reset URL: {reset_url}")
         print("=" * 60 + "\n")
 
-    return {"message": "If an account exists with this email, a reset link has been generated."}
+    return {
+        "message": "If an account exists with this email, a reset link has been generated."
+    }
 
 
 @router.post("/reset-password")
-def reset_password_endpoint(request: PasswordResetConfirm):
+async def reset_password_endpoint(
+    request: PasswordResetConfirm, db: AsyncSession = Depends(get_db)
+):
     """Reset password using a valid token."""
     # First validate the token
-    token_data = validate_reset_token(request.token)
+    token_data = await validate_reset_token(db, request.token)
     if not token_data:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired reset token"
+            detail="Invalid or expired reset token",
         )
 
     # Reset the password
-    success = reset_password(request.token, request.new_password)
+    success = await reset_password(db, request.token, request.new_password)
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Failed to reset password"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Failed to reset password"
         )
 
     return {"message": "Password has been reset successfully."}

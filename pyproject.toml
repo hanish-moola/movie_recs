@@ -16,6 +16,13 @@ dependencies = [
     "uvicorn>=0.24.0",
     "python-jose[cryptography]>=3.3.0",
     "python-multipart>=0.0.6",
+    # PostgreSQL + async support
+    "asyncpg>=0.29.0",
+    "sqlalchemy[asyncio]>=2.0.0",
+    "pgvector>=0.2.0",
+    "alembic>=1.13.0",
+    # ML embeddings (optional, for vector search)
+    "sentence-transformers>=2.2.0",
 ]
 
 

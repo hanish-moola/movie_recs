@@ -7,8 +7,24 @@ BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = BASE_DIR / "raw_data"
 
-# Database
+# SQLite Database (legacy, kept for migration)
 DATABASE_PATH = DATA_DIR / "user_data.db"
+
+# PostgreSQL Database
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://movie_recs:movie_recs_dev@localhost:5433/movie_recs"
+)
+# Sync version for migrations and scripts
+DATABASE_URL_SYNC = os.getenv(
+    "DATABASE_URL_SYNC",
+    "postgresql://movie_recs:movie_recs_dev@localhost:5433/movie_recs"
+)
+
+# Database pool settings
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "30"))
 
 # Movie data paths
 MOVIES_DATASET_PATH = RAW_DATA_DIR / "movies_dataset.csv"

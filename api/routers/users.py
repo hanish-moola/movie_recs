@@ -1,6 +1,9 @@
-"""User profile API endpoints"""
+"""User profile API endpoints."""
 from fastapi import APIRouter, HTTPException, status, Depends
-from sqlite3 import IntegrityError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.db.connection import get_db
 from api.models.user import EmailUpdate, PasswordUpdate, DeleteAccount, UserStats
 from api.models.auth import TokenData, UserResponse
 from api.dependencies import get_current_user
@@ -16,67 +19,71 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.put("/me/email", response_model=UserResponse)
-def change_email(
+async def change_email(
     data: EmailUpdate,
     current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Update current user's email"""
+    """Update current user's email."""
     try:
-        success = update_email(current_user.user_id, data.new_email, data.password)
+        success = await update_email(db, current_user.user_id, data.new_email, data.password)
         if not success:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid password or update failed"
+                detail="Invalid password or update failed",
             )
 
-        user = get_user_by_id(current_user.user_id)
+        user = await get_user_by_id(db, current_user.user_id)
         return UserResponse(
-            id=user['id'],
-            username=user['username'],
-            email=user['email'],
-            created_at=user['created_at'],
+            id=user["id"],
+            username=user["username"],
+            email=user["email"],
+            created_at=user["created_at"],
         )
     except IntegrityError:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already in use"
+            status_code=status.HTTP_409_CONFLICT, detail="Email already in use"
         )
 
 
 @router.put("/me/password")
-def change_password(
+async def change_password(
     data: PasswordUpdate,
     current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Update current user's password"""
-    success = update_password(
+    """Update current user's password."""
+    success = await update_password(
+        db,
         current_user.user_id,
         data.current_password,
         data.new_password,
     )
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid current password"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid current password"
         )
     return {"message": "Password updated successfully"}
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-def remove_account(
+async def remove_account(
     data: DeleteAccount,
     current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Delete current user's account"""
-    success = delete_account(current_user.user_id, data.password)
+    """Delete current user's account."""
+    success = await delete_account(db, current_user.user_id, data.password)
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid password"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid password"
         )
 
 
 @router.get("/me/stats", response_model=UserStats)
-def get_stats(current_user: TokenData = Depends(get_current_user)):
-    """Get user's favorites statistics"""
-    return get_user_stats(current_user.user_id)
+async def get_stats(
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get user's favorites statistics."""
+    return await get_user_stats(db, current_user.user_id)

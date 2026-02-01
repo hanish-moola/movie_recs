@@ -1,99 +1,94 @@
-"""Watchlist service - CRUD operations for user watchlist"""
-from api.database import get_db
+"""Watchlist service using async PostgreSQL."""
+from sqlalchemy import select, func, delete
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.db.models import UserWatchlist
 
 
-def add_to_watchlist(user_id: int, movie_id: str) -> dict | None:
-    """Add a movie to user's watchlist"""
-    with get_db() as conn:
-        cursor = conn.cursor()
+async def add_to_watchlist(db: AsyncSession, user_id: int, movie_id: str) -> dict | None:
+    """Add a movie to user's watchlist."""
+    # Check if already in watchlist
+    query = select(UserWatchlist).where(
+        UserWatchlist.user_id == user_id, UserWatchlist.movie_id == movie_id
+    )
+    result = await db.execute(query)
+    if result.scalar_one_or_none():
+        return None  # Already in watchlist
 
-        # Check if already in watchlist
-        cursor.execute(
-            "SELECT id FROM user_watchlist WHERE user_id = ? AND movie_id = ?",
-            (user_id, str(movie_id))
-        )
-        if cursor.fetchone():
-            return None  # Already in watchlist
+    # Add to watchlist
+    item = UserWatchlist(user_id=user_id, movie_id=movie_id)
+    db.add(item)
+    await db.flush()
+    await db.refresh(item)
 
-        # Add to watchlist
-        cursor.execute(
-            "INSERT INTO user_watchlist (user_id, movie_id) VALUES (?, ?)",
-            (user_id, str(movie_id))
-        )
-        conn.commit()
-        item_id = cursor.lastrowid
-
-        cursor.execute(
-            "SELECT id, movie_id, added_at FROM user_watchlist WHERE id = ?",
-            (item_id,)
-        )
-        row = cursor.fetchone()
-        return dict(row) if row else None
+    return {
+        "id": item.id,
+        "movie_id": item.movie_id,
+        "added_at": item.added_at.isoformat() if item.added_at else None,
+    }
 
 
-def remove_from_watchlist(user_id: int, movie_id: str) -> bool:
-    """Remove a movie from user's watchlist"""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM user_watchlist WHERE user_id = ? AND movie_id = ?",
-            (user_id, str(movie_id))
-        )
-        conn.commit()
-        return cursor.rowcount > 0
+async def remove_from_watchlist(db: AsyncSession, user_id: int, movie_id: str) -> bool:
+    """Remove a movie from user's watchlist."""
+    query = delete(UserWatchlist).where(
+        UserWatchlist.user_id == user_id, UserWatchlist.movie_id == movie_id
+    )
+    result = await db.execute(query)
+    return result.rowcount > 0
 
 
-def get_watchlist(user_id: int, limit: int = 50, offset: int = 0) -> tuple[list[dict], int]:
-    """Get user's watchlist"""
-    with get_db() as conn:
-        cursor = conn.cursor()
+async def get_watchlist(
+    db: AsyncSession, user_id: int, limit: int = 50, offset: int = 0
+) -> tuple[list[dict], int]:
+    """Get user's watchlist."""
+    # Get total count
+    count_query = select(func.count(UserWatchlist.id)).where(
+        UserWatchlist.user_id == user_id
+    )
+    count_result = await db.execute(count_query)
+    total = count_result.scalar() or 0
 
-        # Get total count
-        cursor.execute("SELECT COUNT(*) as count FROM user_watchlist WHERE user_id = ?", (user_id,))
-        total = cursor.fetchone()['count']
+    # Get paginated results
+    query = (
+        select(UserWatchlist)
+        .where(UserWatchlist.user_id == user_id)
+        .order_by(UserWatchlist.added_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    result = await db.execute(query)
+    items = result.scalars().all()
 
-        # Get paginated results
-        cursor.execute(
-            """SELECT id, movie_id, added_at
-               FROM user_watchlist
-               WHERE user_id = ?
-               ORDER BY added_at DESC
-               LIMIT ? OFFSET ?""",
-            (user_id, limit, offset)
-        )
-        rows = cursor.fetchall()
-        return [dict(row) for row in rows], total
-
-
-def is_in_watchlist(user_id: int, movie_id: str) -> bool:
-    """Check if a movie is in user's watchlist"""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id FROM user_watchlist WHERE user_id = ? AND movie_id = ?",
-            (user_id, str(movie_id))
-        )
-        return cursor.fetchone() is not None
-
-
-def get_watchlist_ids(user_id: int) -> list[str]:
-    """Get list of all watchlist movie IDs for a user (for bulk UI state)"""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT movie_id FROM user_watchlist WHERE user_id = ?",
-            (user_id,)
-        )
-        return [row['movie_id'] for row in cursor.fetchall()]
+    return [
+        {
+            "id": item.id,
+            "movie_id": item.movie_id,
+            "added_at": item.added_at.isoformat() if item.added_at else None,
+        }
+        for item in items
+    ], total
 
 
-def get_watchlist_count(user_id: int) -> int:
-    """Get count of watchlist items for a user"""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT COUNT(*) as count FROM user_watchlist WHERE user_id = ?",
-            (user_id,)
-        )
-        row = cursor.fetchone()
-        return row['count'] if row else 0
+async def is_in_watchlist(db: AsyncSession, user_id: int, movie_id: str) -> bool:
+    """Check if a movie is in user's watchlist."""
+    query = select(UserWatchlist.id).where(
+        UserWatchlist.user_id == user_id, UserWatchlist.movie_id == movie_id
+    )
+    result = await db.execute(query)
+    return result.scalar_one_or_none() is not None
+
+
+async def get_watchlist_ids(db: AsyncSession, user_id: int) -> list[str]:
+    """Get list of all watchlist movie IDs for a user (for bulk UI state)."""
+    query = select(UserWatchlist.movie_id).where(UserWatchlist.user_id == user_id)
+    result = await db.execute(query)
+    return [row[0] for row in result]
+
+
+async def get_watchlist_count(db: AsyncSession, user_id: int) -> int:
+    """Get count of watchlist items for a user."""
+    query = select(func.count(UserWatchlist.id)).where(
+        UserWatchlist.user_id == user_id
+    )
+    result = await db.execute(query)
+    return result.scalar() or 0

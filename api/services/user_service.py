@@ -1,73 +1,74 @@
-"""User profile service"""
-from api.database import get_db
+"""User profile service using async PostgreSQL."""
+from sqlalchemy import select, delete
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.db.models import User
 from api.services.auth_service import hash_password, verify_password, get_user_by_id
 from api.services.favorite_service import get_favorites
-from api.services.movie_service import get_movie_by_id
 
 
-def update_email(user_id: int, new_email: str, password: str) -> bool:
-    """Update user email after password verification"""
-    user = get_user_by_id(user_id)
-    if not user:
+async def update_email(
+    db: AsyncSession, user_id: int, new_email: str, password: str
+) -> bool:
+    """Update user email after password verification."""
+    user_data = await get_user_by_id(db, user_id)
+    if not user_data:
         return False
 
-    if not verify_password(password, user['password_hash']):
+    if not verify_password(password, user_data["password_hash"]):
         return False
 
-    with get_db() as conn:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                "UPDATE users SET email = ? WHERE id = ?",
-                (new_email, user_id)
-            )
-            conn.commit()
-            return cursor.rowcount > 0
-        except Exception:
-            return False
+    query = select(User).where(User.id == user_id)
+    result = await db.execute(query)
+    user = result.scalar_one_or_none()
+    if user:
+        user.email = new_email
+        await db.flush()
+        return True
+    return False
 
 
-def update_password(user_id: int, current_password: str, new_password: str) -> bool:
-    """Update user password after verification"""
-    user = get_user_by_id(user_id)
-    if not user:
+async def update_password(
+    db: AsyncSession, user_id: int, current_password: str, new_password: str
+) -> bool:
+    """Update user password after verification."""
+    user_data = await get_user_by_id(db, user_id)
+    if not user_data:
         return False
 
-    if not verify_password(current_password, user['password_hash']):
+    if not verify_password(current_password, user_data["password_hash"]):
         return False
 
     new_hash = hash_password(new_password)
 
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE users SET password_hash = ? WHERE id = ?",
-            (new_hash, user_id)
-        )
-        conn.commit()
-        return cursor.rowcount > 0
+    query = select(User).where(User.id == user_id)
+    result = await db.execute(query)
+    user = result.scalar_one_or_none()
+    if user:
+        user.password_hash = new_hash
+        await db.flush()
+        return True
+    return False
 
 
-def delete_account(user_id: int, password: str) -> bool:
-    """Delete user account after password verification"""
-    user = get_user_by_id(user_id)
-    if not user:
+async def delete_account(db: AsyncSession, user_id: int, password: str) -> bool:
+    """Delete user account after password verification."""
+    user_data = await get_user_by_id(db, user_id)
+    if not user_data:
         return False
 
-    if not verify_password(password, user['password_hash']):
+    if not verify_password(password, user_data["password_hash"]):
         return False
 
-    with get_db() as conn:
-        cursor = conn.cursor()
-        # CASCADE will handle favorites and preferences
-        cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
-        conn.commit()
-        return cursor.rowcount > 0
+    # CASCADE will handle favorites and preferences
+    query = delete(User).where(User.id == user_id)
+    result = await db.execute(query)
+    return result.rowcount > 0
 
 
-def get_user_stats(user_id: int) -> dict:
-    """Get aggregated stats for user's favorites"""
-    favorites = get_favorites(user_id)
+async def get_user_stats(db: AsyncSession, user_id: int) -> dict:
+    """Get aggregated stats for user's favorites."""
+    favorites = await get_favorites(db, user_id)
 
     if not favorites:
         return {
@@ -84,7 +85,7 @@ def get_user_stats(user_id: int) -> dict:
     rating_dist = {"0-2": 0, "2-4": 0, "4-6": 0, "6-8": 0, "8-10": 0}
 
     for fav in favorites:
-        movie = fav.get('movie')
+        movie = fav.get("movie")
         if not movie:
             continue
 
@@ -114,7 +115,9 @@ def get_user_stats(user_id: int) -> dict:
 
     return {
         "total_favorites": len(favorites),
-        "genre_counts": dict(sorted(genre_counts.items(), key=lambda x: x[1], reverse=True)[:10]),
+        "genre_counts": dict(
+            sorted(genre_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+        ),
         "year_counts": dict(sorted(year_counts.items())),
         "average_rating": round(avg_rating, 2) if avg_rating else None,
         "rating_distribution": rating_dist,
