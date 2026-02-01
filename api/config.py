@@ -7,9 +7,6 @@ BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = BASE_DIR / "raw_data"
 
-# SQLite Database (legacy, kept for migration)
-DATABASE_PATH = DATA_DIR / "user_data.db"
-
 # PostgreSQL Database
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
