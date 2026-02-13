@@ -7,7 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.config import CORS_ORIGINS
 from api.db.connection import init_db, close_db
 from api.cache import init_redis, close_redis, get_redis
-from api.routers import movies, auth, favorites, users, ratings, watchlist, comments
+from api.routers import (
+    movies,
+    auth,
+    favorites,
+    users,
+    ratings,
+    watchlist,
+    comments,
+    recommendations,
+)
 
 
 @asynccontextmanager
@@ -46,6 +55,7 @@ app.include_router(users.router)
 app.include_router(ratings.router)
 app.include_router(watchlist.router)
 app.include_router(comments.router)
+app.include_router(recommendations.router)
 
 
 @app.get("/health")
