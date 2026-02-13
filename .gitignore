@@ -72,3 +72,9 @@ raw_data/*.csv
 node_modules/
 web/node_modules/
 web/dist/
+
+
+
+
+.claude/*
+.claude

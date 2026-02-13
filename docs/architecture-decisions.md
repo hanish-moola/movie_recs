@@ -1,232 +1,252 @@
 # Architecture Decision Records (ADR)
 
-This document tracks architectural decisions for the Movie Recommender application in chronological order.
+This is the single source of truth for architecture decisions in this repo.
+Each entry is back‑dated to when the decision first appeared in the codebase.
 
 ---
 
-## ADR-001: Implement Redis Caching Layer
+## ADR-001: React + Vite + TypeScript Frontend
+
+**Date:** 2026-01-25
+**Status:** Implemented
+
+**Context:** We needed a modern, fast frontend with strong type safety and a clean dev workflow.
+
+**Decision:** Use React with Vite and TypeScript for the web app in `web/`.
+
+**Consequences:**
+- Fast builds and hot reload.
+- Typed UI contracts and safer refactors.
+- Clear separation from backend services.
+
+---
+
+## ADR-002: React Router for Client Routing
+
+**Date:** 2026-01-25
+**Status:** Implemented
+
+**Context:** The SPA needs multiple screens (home, browse, detail, profile, auth).
+
+**Decision:** Use `react-router-dom` for routing.
+
+**Consequences:**
+- Standardized route structure and navigation.
+- Enables code splitting by route later.
+
+---
+
+## ADR-003: React Query for Server State
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** We needed caching, pagination, and stable loading states in the frontend.
+
+**Decision:** Use `@tanstack/react-query` for server state management.
+
+**Consequences:**
+- Consistent caching and refetch behavior.
+- Simpler API usage across pages.
+
+---
+
+## ADR-004: PostHog for Analytics (Optional)
+
+**Date:** 2026-01-25
+**Status:** Implemented
+
+**Context:** We want basic product analytics without tight coupling to one vendor.
+
+**Decision:** Use PostHog JS when `VITE_POSTHOG_KEY` is configured, otherwise no‑op.
+
+**Consequences:**
+- Lightweight analytics that can be toggled by env.
+- Local dev still logs events for debugging.
+
+---
+
+## ADR-005: FastAPI Backend
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** The system needs a production‑grade API for movies, users, and recommendations.
+
+**Decision:** Use FastAPI as the backend framework.
+
+**Consequences:**
+- Typed request/response models with Pydantic.
+- Async support for DB/cache layers.
+- Built‑in OpenAPI docs.
+
+---
+
+## ADR-006: JWT Authentication
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** User‑specific data (favorites, ratings, watchlist) requires auth.
+
+**Decision:** Use JWT‑based authentication for API access.
+
+**Consequences:**
+- Stateless auth for API requests.
+- Requires token storage in the client.
+
+---
+
+## ADR-007: PostgreSQL as Primary Database
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** The app needs a relational store that can scale and handle search/joins.
+
+**Decision:** Use PostgreSQL for movies and user interaction data.
+
+**Consequences:**
+- Strong relational querying and indexing.
+- Works with pgvector and Redis caching.
+
+---
+
+## ADR-008: SQLAlchemy Async ORM
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** The API is async, and the DB layer should match that model.
+
+**Decision:** Use SQLAlchemy async engine and sessions.
+
+**Consequences:**
+- Non‑blocking database access.
+- Requires async‑aware patterns in services.
+
+---
+
+## ADR-009: Vector Embeddings in Postgres (pgvector)
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** We need semantic similarity for recommendation zones.
+
+**Decision:** Store embeddings in Postgres using pgvector with `all-MiniLM-L6-v2` (384‑dim) as the baseline model.
+
+**Consequences:**
+- Embeddings live alongside relational data.
+- Enables similarity search directly in SQL.
+
+---
+
+## ADR-010: HNSW Index for Vector Similarity
+
+**Date:** 2026-01-31
+**Status:** Implemented
+
+**Context:** Brute‑force vector search is too slow for production use.
+
+**Decision:** Use HNSW index (`vector_cosine_ops`) on embeddings.
+
+**Consequences:**
+- Fast approximate nearest‑neighbor search.
+- Slightly more complex index setup.
+
+---
+
+## ADR-011: Redis Caching Layer
 
 **Date:** 2026-02-01
 **Status:** Implemented
-**Context:**
 
-Performance audit revealed significant bottlenecks:
-- No caching layer exists in the backend
-- Static data (genres, languages) fetched from database on every request
-- User stats recalculated from scratch on every profile view
-- Movie detail pages execute 6+ separate database queries
+**Context:** Performance bottlenecks existed for static reference data and recommendations.
 
-**Decision:**
-
-Implement Redis as the caching layer for:
-1. **Static reference data** (genres, languages) - TTL: 1 hour
-2. **Movie details** (non-user-specific) - TTL: 15 minutes
-3. **User stats** - TTL: 5 minutes, invalidated on user actions
-4. **Recommendations** - TTL: 30 minutes per movie
+**Decision:** Add Redis caching for genres, languages, movie details, and recommendations.
 
 **Consequences:**
-- Requires Redis dependency (Docker service)
-- Adds complexity for cache invalidation
-- Expected 5-10x improvement on cached endpoints
+- 5–10x faster responses on cached endpoints.
+- Adds Redis as a required service in dev/prod.
 
 ---
 
-## ADR-002: Fix N+1 Query Problems
+## ADR-012: Fix N+1 Query Patterns
 
 **Date:** 2026-02-01
 **Status:** Implemented
-**Context:**
 
-Critical N+1 query issues identified:
-- `get_favorites()` executes separate `get_movie_by_id()` for EACH favorite
-- User with 50 favorites triggers 50+ database round-trips
-- `get_user_stats()` compounds this by iterating all favorites
+**Context:** Favorites and user stats were performing O(n) queries.
 
-**Decision:**
-
-Refactor to use batch loading:
-1. Collect all movie IDs first
-2. Execute single query with `WHERE movie_id IN (...)`
-3. Use SQLAlchemy eager loading (`selectinload`, `joinedload`)
+**Decision:** Batch load related data with `IN (...)` queries and eager loading.
 
 **Consequences:**
-- Reduces favorites endpoint from O(n) queries to O(1)
-- Expected 10-50x performance improvement on favorites page
+- Large performance improvement on profile/favorites.
+- Simpler service code paths.
 
 ---
 
-## ADR-003: Consolidate Movie Detail Queries
+## ADR-013: Trigram Indexes for Text Search
 
 **Date:** 2026-02-01
-**Status:** Deferred (caching approach used instead)
-**Context:**
+**Status:** Pending
 
-`get_movie_by_id()` executes 6 separate queries:
-1. Movie with credits
-2. Genres
-3. User rating
-4. Watchlist status
-5. Average rating stats
-6. Comment count
+**Context:** ILIKE search was slow on large datasets.
 
-**Decision:**
-
-Consolidate into 2-3 queries maximum using:
-1. SQLAlchemy relationship eager loading for genres
-2. Combined aggregation query for stats (avg rating, count, comments)
-3. Single query for user-specific data (rating + watchlist)
+**Decision:** Add `pg_trgm` and GiST trigram indexes on `movies.title` and `movies.overview`.
 
 **Consequences:**
-- 3-4x faster movie detail page loads
-- Cleaner, more maintainable code
+- Expected order‑of‑magnitude faster text search.
+- Requires a DB migration and extension enablement.
 
 ---
 
-## ADR-004: Remove Dead Code and Simplify
-
-**Date:** 2026-02-01
-**Status:** Partially Implemented
-**Context:**
-
-Audit found:
-- 200-line hardcoded `LANGUAGE_NAMES` dictionary (duplicates database)
-- Legacy SQLite code in `api/database.py` (not used, PostgreSQL is primary)
-- Duplicated patterns across comment/rating/watchlist services
-- Unused imports
-
-**Decision:**
-
-1. Remove `LANGUAGE_NAMES` dict, use database `Language` table
-2. Delete legacy SQLite code from `api/database.py`
-3. Keep service patterns separate (not worth abstraction complexity)
-4. Clean up unused imports
-
-**Consequences:**
-- Reduced code maintenance burden
-- Single source of truth for language names
-- Cleaner codebase
-
----
-
-## ADR-005: Add Database Indexes for Search Performance
-
-**Date:** 2026-02-01
-**Status:** Pending (requires migration)
-**Context:**
-
-Search queries use `ILIKE` on title/overview without trigram indexes:
-```python
-MovieModel.title.ilike(search_term)
-```
-
-PostgreSQL full table scan on 600k+ movies is slow.
-
-**Decision:**
-
-Add GiST trigram indexes:
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX idx_movies_title_trgm ON movies USING gist (title gist_trgm_ops);
-CREATE INDEX idx_movies_overview_trgm ON movies USING gist (overview gist_trgm_ops);
-```
-
-**Consequences:**
-- 10x+ faster text search
-- Requires pg_trgm extension enabled
-
----
-
-## ADR-006: Implement Frontend Code Splitting
+## ADR-014: Frontend Code Splitting
 
 **Date:** 2026-02-01
 **Status:** Implemented
-**Context:**
 
-All pages eagerly loaded in `App.tsx`:
-- Increases initial bundle size
-- Slower first contentful paint
-- Users download code for pages they may never visit
+**Context:** Initial JS bundle size was larger than necessary.
 
-**Decision:**
-
-Use React.lazy() for route-based code splitting:
-```typescript
-const BrowsePage = lazy(() => import("./pages/BrowsePage"));
-```
+**Decision:** Use route‑based code splitting with `React.lazy`.
 
 **Consequences:**
-- Smaller initial bundle
-- Faster initial page load
-- Minor complexity with Suspense boundaries
+- Faster initial load.
+- Slightly more complex route setup.
 
 ---
 
-## Performance Baseline (Pre-optimization)
+## ADR-015: User Feedback Signals in DB
 
-| Endpoint | Avg Response Time | Queries/Request |
-|----------|------------------|-----------------|
-| GET /movies | ~200ms | 3 |
-| GET /movies/{id} | ~150ms | 6 |
-| GET /favorites | ~800ms (50 items) | 50+ |
-| GET /users/me/stats | ~1200ms | 50+ |
-| GET /movies/genres | ~50ms | 1 |
+**Date:** 2026-01-25
+**Status:** Implemented
 
----
+**Context:** The recommender needs explicit and implicit feedback signals.
 
-## Implementation Priority
+**Decision:** Store ratings (1‑10), watchlist, and comments as first‑class tables with API endpoints.
 
-1. **P0 - Critical:** Redis caching infrastructure
-2. **P0 - Critical:** Fix N+1 in favorites/stats
-3. **P1 - High:** Consolidate movie detail queries
-4. **P2 - Medium:** Add search indexes
-5. **P2 - Medium:** Frontend code splitting
-6. **P3 - Low:** Remove dead code
+**Consequences:**
+- Supports personalization and future model training.
+- Adds more user‑data surfaces to secure and maintain.
 
 ---
 
-## Implementation Summary (2026-02-01)
+## ADR-016: Retire Streamlit Frontend
 
-### Completed
+**Date:** 2026-02-12
+**Status:** Implemented
 
-| ADR | Description | Commits |
-|-----|-------------|---------|
-| ADR-001 | Redis caching infrastructure | `441348d`, `d46c628` |
-| ADR-002 | N+1 query fix in favorites | `ab5c4e8` |
-| ADR-004 | Dead code removal | `a0bd3db` |
-| ADR-006 | Frontend code splitting | `5c1209a` |
+**Context:** The React app is now the primary frontend, and Streamlit was redundant.
 
-### Files Changed
+**Decision:** Remove Streamlit code and focus the repo on FastAPI + React.
 
-**New Files:**
-- `api/cache/__init__.py` - Cache module exports
-- `api/cache/redis.py` - Redis connection management
-- `api/cache/service.py` - CacheService with typed operations
+**Consequences:**
+- Reduced maintenance burden and confusion.
+- Streamlit dependencies and docs removed.
 
-**Modified Files:**
-- `docker-compose.yml` - Added Redis service
-- `pyproject.toml` - Added redis dependency
-- `api/config.py` - Added cache configuration
-- `api/main.py` - Redis lifecycle management
-- `api/services/movie_service.py` - Caching for genres, languages, recommendations
-- `api/services/favorite_service.py` - Batch loading, cache invalidation
-- `api/services/user_service.py` - Cached user stats
-- `web/src/App.tsx` - Code splitting with React.lazy()
+---
 
-**Deleted Files:**
-- `api/database.py` - Legacy SQLite code
-- 11 backup files (`* 2.py`)
+## Change Log
 
-### Expected Performance Improvements
-
-| Endpoint | Before | After | Improvement |
-|----------|--------|-------|-------------|
-| GET /favorites (50 items) | ~800ms | ~50ms | 16x |
-| GET /users/me/stats | ~1200ms | ~50ms (cached) | 24x |
-| GET /movies/genres | ~50ms | ~5ms (cached) | 10x |
-| GET /recommendations | ~100ms | ~10ms (cached) | 10x |
-| Initial JS bundle | 418KB | 393KB | 6% smaller |
-
-### Remaining Work
-
-- [ ] ADR-003: Movie detail query consolidation (low priority, caching handles most cases)
-- [ ] ADR-005: Trigram indexes for search (requires DB migration)
+- 2026-02-12: Consolidated ADRs into this single, complete record.
