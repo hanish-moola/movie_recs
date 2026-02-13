@@ -120,3 +120,27 @@ export type CommentListResponse = {
   items: Comment[];
   total: number;
 };
+
+// Recommendation zones
+export type RecommendationZoneItem = Movie & {
+  reasons: string[];
+  score?: number;
+};
+
+export type RecommendationZoneSeed =
+  | { type: "movie"; id: string; title: string }
+  | { type: "genres"; values: string[] };
+
+export type RecommendationZone = {
+  zone_id: string;
+  zone_title: string;
+  seed: RecommendationZoneSeed | null;
+  items: RecommendationZoneItem[];
+  fallback: boolean;
+  reason?: string | null;
+};
+
+export type RecommendationZonesResponse = {
+  zones: RecommendationZone[];
+  generated_at: string;
+};

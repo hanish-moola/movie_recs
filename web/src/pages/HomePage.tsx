@@ -1,9 +1,12 @@
 import { Link } from "react-router-dom";
+import { useState } from "react";
 import { useMovies } from "../api/hooks";
 import { useAuth } from "../context/AuthContext";
 import MovieCard from "../components/MovieCard";
 import LoadingGrid from "../components/LoadingGrid";
 import RecommendationZone from "../components/RecommendationZone";
+import HomeRecommendations from "../components/HomeRecommendations";
+import { useHomeRecommendations } from "../api/hooks";
 import { trackEvent } from "../utils/analytics";
 
 const zones = [
@@ -17,6 +20,8 @@ const zones = [
 
 export default function HomePage() {
   const { isAuthenticated, user } = useAuth();
+  const [seedMovieId, setSeedMovieId] = useState<string | null>(null);
+  const homeRecs = useHomeRecommendations(8, isAuthenticated, seedMovieId);
   const { data, isLoading } = useMovies(undefined, 0, 4);
 
   if (isAuthenticated) {
@@ -30,6 +35,12 @@ export default function HomePage() {
             Here are some picks we think you'll enjoy.
           </p>
         </div>
+        <HomeRecommendations
+          zones={homeRecs.data?.zones ?? []}
+          isLoading={homeRecs.isLoading}
+          seedMovieId={seedMovieId}
+          onSeedChange={setSeedMovieId}
+        />
         {zones.map((zone) => (
           <RecommendationZone
             key={zone.title}
