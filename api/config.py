@@ -37,6 +37,9 @@ CACHE_TTL_GENRES = int(os.getenv("CACHE_TTL_GENRES", "3600"))  # 1 hour
 CACHE_TTL_LANGUAGES = int(os.getenv("CACHE_TTL_LANGUAGES", "3600"))  # 1 hour
 CACHE_TTL_MOVIE_DETAIL = int(os.getenv("CACHE_TTL_MOVIE_DETAIL", "900"))  # 15 min
 CACHE_TTL_RECOMMENDATIONS = int(os.getenv("CACHE_TTL_RECOMMENDATIONS", "1800"))  # 30 min
+CACHE_TTL_HOME_RECOMMENDATIONS = int(
+    os.getenv("CACHE_TTL_HOME_RECOMMENDATIONS", "300")
+)  # 5 min
 CACHE_TTL_USER_STATS = int(os.getenv("CACHE_TTL_USER_STATS", "300"))  # 5 min
 
 # Movie data paths

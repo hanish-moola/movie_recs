@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { getGenres, getLanguages, getMovieById, getMovies, getRecommendations } from "./movies";
+import {
+  getGenres,
+  getLanguages,
+  getMovieById,
+  getMovies,
+  getRecommendations,
+  getHomeRecommendations,
+} from "./movies";
 import { MovieFilters } from "../types";
 
 export const useMovies = (filters?: MovieFilters, offset = 0, limit = 12) => {
@@ -40,5 +47,17 @@ export const useLanguages = () => {
     queryKey: ["languages"],
     queryFn: getLanguages,
     staleTime: 1000 * 60 * 60 // Cache for 1 hour
+  });
+};
+
+export const useHomeRecommendations = (
+  limitPerZone = 8,
+  enabled = true,
+  seedMovieId?: string | null
+) => {
+  return useQuery({
+    queryKey: ["recommendations", "home", limitPerZone, seedMovieId ?? "auto"],
+    queryFn: () => getHomeRecommendations(limitPerZone, seedMovieId ?? undefined),
+    enabled,
   });
 };
