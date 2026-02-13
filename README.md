@@ -14,6 +14,7 @@ A movie discovery app that helps people figure out what to watch next. The backe
 - Python 3.11+
 - Node.js 18+
 - Poetry
+- Docker (for Postgres + Redis)
 
 ### Install
 ```bash
@@ -21,14 +22,25 @@ poetry install
 cd web && npm install
 ```
 
+### Infrastructure
+```bash
+make infra-up
+make db-check
+make redis-check
+```
+
 ### Run
 ```bash
 # Terminal 1
-poetry run uvicorn api.main:app --reload --port 8000
+make backend
 
 # Terminal 2
-cd web
-VITE_API_BASE_URL=http://localhost:8000 npm run dev
+make frontend
+```
+
+Or run both:
+```bash
+make dev
 ```
 
 Open the web app at `http://localhost:5173`.
@@ -44,7 +56,6 @@ Place the dataset in `raw_data/`:
 - `docs/POSTGRES_SETUP.md`
 - `docs/architecture-decisions.md`
 - `docs/REACT_WEBAPP_PLAN.md`
-- `docs/REACT_MIGRATION_AUDIT.md`
 
 ## License
 

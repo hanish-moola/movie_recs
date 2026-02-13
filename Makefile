@@ -1,41 +1,56 @@
-.PHONY: dev dev-api dev-web install install-api install-web clean stop
+SHELL := /bin/bash
 
-# Run both backend and frontend in parallel
-dev:
-	@echo "Starting development servers..."
-	@echo "Backend: http://localhost:8000"
-	@echo "Frontend: http://localhost:5173"
-	@echo "Press Ctrl+C to stop both servers"
-	@trap 'kill 0' INT TERM; \
-		poetry run uvicorn api.main:app --reload --port 8000 & \
-		cd web && VITE_API_BASE_URL=http://localhost:8000 npm run dev & \
-		wait
+.PHONY: help infra-up infra-down db-check redis-check backend frontend dev install
 
-# Run only the backend
-dev-api:
-	poetry run uvicorn api.main:app --reload --port 8000
+POSTGRES_HOST ?= localhost
+POSTGRES_PORT ?= 5433
+POSTGRES_USER ?= movie_recs
+POSTGRES_DB ?= movie_recs
+REDIS_HOST ?= localhost
+REDIS_PORT ?= 6379
 
-# Run only the frontend
-dev-web:
-	cd web && VITE_API_BASE_URL=http://localhost:8000 npm run dev
+help:
+	@echo "Common targets:"
+	@echo "  make infra-up       # start Postgres + Redis via docker compose"
+	@echo "  make db-check       # verify Postgres is accepting connections"
+	@echo "  make redis-check    # verify Redis is responding"
+	@echo "  make backend        # run FastAPI server"
+	@echo "  make frontend       # run React dev server"
+	@echo "  make dev            # run backend + frontend together"
+	@echo "  make install        # install Python + web dependencies"
 
-# Install all dependencies
-install: install-api install-web
-
-install-api:
+install:
 	poetry install
-
-install-web:
 	cd web && npm install
 
-# Stop any running dev servers (by port)
-stop:
-	@echo "Stopping servers on ports 8000 and 5173..."
-	@-lsof -ti:8000 | xargs kill -9 2>/dev/null || true
-	@-lsof -ti:5173 | xargs kill -9 2>/dev/null || true
-	@echo "Servers stopped"
+infra-up:
+	docker compose up -d
 
-# Clean build artifacts
-clean:
-	rm -rf web/dist web/node_modules/.vite
-	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+infra-down:
+	docker compose down
+
+# Uses pg_isready when available; otherwise prints a hint.
+db-check:
+	@command -v pg_isready >/dev/null 2>&1 || { \
+		echo "pg_isready not found. Install PostgreSQL client tools or use docker compose logs."; \
+		exit 1; \
+	}
+	@pg_isready -h $(POSTGRES_HOST) -p $(POSTGRES_PORT) -U $(POSTGRES_USER) -d $(POSTGRES_DB)
+
+redis-check:
+	@command -v redis-cli >/dev/null 2>&1 || { \
+		echo "redis-cli not found. Install Redis CLI tools or use docker compose logs."; \
+		exit 1; \
+	}
+	@redis-cli -h $(REDIS_HOST) -p $(REDIS_PORT) ping
+
+backend:
+	poetry run uvicorn api.main:app --reload --port 8000
+
+frontend:
+	cd web && VITE_API_BASE_URL=http://localhost:8000 npm run dev
+
+# Run both servers (Ctrl+C to stop)
+# Uses parallel make jobs; both processes stay in the foreground.
+dev:
+	@$(MAKE) -j2 backend frontend
