@@ -92,6 +92,9 @@ class Movie(Base):
     ratings: Mapped[List["UserRating"]] = relationship(back_populates="movie")
     watchlist_entries: Mapped[List["UserWatchlist"]] = relationship(back_populates="movie")
     comments: Mapped[List["UserComment"]] = relationship(back_populates="movie")
+    recommendation_feedback: Mapped[List["UserRecommendationFeedback"]] = relationship(
+        back_populates="movie"
+    )
 
 
 class MovieGenre(Base):
@@ -162,6 +165,9 @@ class User(Base):
     ratings: Mapped[List["UserRating"]] = relationship(back_populates="user")
     watchlist: Mapped[List["UserWatchlist"]] = relationship(back_populates="user")
     comments: Mapped[List["UserComment"]] = relationship(back_populates="user")
+    recommendation_feedback: Mapped[List["UserRecommendationFeedback"]] = relationship(
+        back_populates="user"
+    )
     preferences: Mapped[List["UserPreference"]] = relationship(back_populates="user")
     password_reset_tokens: Mapped[List["PasswordResetToken"]] = relationship(
         back_populates="user"
@@ -268,6 +274,35 @@ class UserComment(Base):
     # Relationships
     user: Mapped["User"] = relationship(back_populates="comments")
     movie: Mapped["Movie"] = relationship(back_populates="comments")
+
+
+class UserRecommendationFeedback(Base):
+    """User feedback on recommendations (e.g., downvotes)."""
+    __tablename__ = "user_recommendation_feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE")
+    )
+    movie_id: Mapped[str] = mapped_column(
+        String(50), ForeignKey("movies.id", ondelete="CASCADE")
+    )
+    feedback_type: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            "feedback_type",
+            name="uq_user_recommendation_feedback",
+        ),
+    )
+
+    user: Mapped["User"] = relationship(back_populates="recommendation_feedback")
+    movie: Mapped["Movie"] = relationship(back_populates="recommendation_feedback")
 
 
 class UserPreference(Base):

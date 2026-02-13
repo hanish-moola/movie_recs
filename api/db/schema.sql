@@ -106,6 +106,15 @@ CREATE TABLE user_comments (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE user_recommendation_feedback (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    feedback_type VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, movie_id, feedback_type)
+);
+
 CREATE TABLE user_preferences (
     id SERIAL PRIMARY KEY,
     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
@@ -156,5 +165,7 @@ CREATE INDEX idx_user_watchlist_user ON user_watchlist(user_id);
 CREATE INDEX idx_user_watchlist_movie ON user_watchlist(movie_id);
 CREATE INDEX idx_user_comments_movie ON user_comments(movie_id);
 CREATE INDEX idx_user_comments_user ON user_comments(user_id);
+CREATE INDEX idx_user_recommendation_feedback_user ON user_recommendation_feedback(user_id);
+CREATE INDEX idx_user_recommendation_feedback_movie ON user_recommendation_feedback(movie_id);
 CREATE INDEX idx_password_reset_tokens_token ON password_reset_tokens(token);
 CREATE INDEX idx_password_reset_tokens_user ON password_reset_tokens(user_id);
