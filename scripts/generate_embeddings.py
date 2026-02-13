@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from api.config import DATABASE_URL
 
 # Batch size for processing
-BATCH_SIZE = 100
+BATCH_SIZE = 128
 
 # Embedding model
 MODEL_NAME = "all-MiniLM-L6-v2"

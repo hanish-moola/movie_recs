@@ -8,10 +8,15 @@ DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = BASE_DIR / "raw_data"
 
 # PostgreSQL Database
-DATABASE_URL = os.getenv(
+_raw_database_url = os.getenv(
     "DATABASE_URL",
     "postgresql+asyncpg://movie_recs:movie_recs_dev@localhost:5433/movie_recs"
 )
+# Ensure async driver is used (env var may omit +asyncpg)
+if _raw_database_url.startswith("postgresql://"):
+    DATABASE_URL = _raw_database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+else:
+    DATABASE_URL = _raw_database_url
 # Sync version for migrations and scripts
 DATABASE_URL_SYNC = os.getenv(
     "DATABASE_URL_SYNC",
