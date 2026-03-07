@@ -1,5 +1,12 @@
 import { mockMovies } from "../data/mockMovies";
-import { Language, Movie, MovieDetail, MovieFilters } from "../types";
+import {
+  Language,
+  Movie,
+  MovieDetail,
+  MovieFilters,
+  RecommendationZonesResponse,
+} from "../types";
+import { getStoredToken } from "./auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string | undefined;
 
@@ -66,6 +73,38 @@ const fetchJson = async <T,>(path: string): Promise<T> => {
     throw new Error(`Request failed (${response.status})`);
   }
   return (await response.json()) as T;
+};
+
+const fetchWithAuth = async <T,>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> => {
+  if (!API_BASE_URL) {
+    throw new Error("API_BASE_URL not configured");
+  }
+
+  const token = getStoredToken();
+  if (!token) {
+    throw new Error("Not authenticated");
+  }
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    ...(options.headers as Record<string, string>),
+  };
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `Request failed (${response.status})`);
+  }
+
+  return response.json() as Promise<T>;
 };
 
 export const getMovies = async (
@@ -137,4 +176,32 @@ export const getLanguages = async (): Promise<Language[]> => {
   }
 
   return fetchJson<Language[]>("/movies/languages");
+};
+
+export const getHomeRecommendations = async (
+  limitPerZone = 8,
+  seedMovieId?: string
+): Promise<RecommendationZonesResponse> => {
+  if (!API_BASE_URL) {
+    return { zones: [], generated_at: new Date().toISOString() };
+  }
+
+  const params = new URLSearchParams();
+  params.set("limit_per_zone", limitPerZone.toString());
+  if (seedMovieId) {
+    params.set("seed_movie_id", seedMovieId);
+  }
+  return fetchWithAuth<RecommendationZonesResponse>(
+    `/recommendations/home?${params.toString()}`
+  );
+};
+
+export const downvoteRecommendation = async (movieId: string): Promise<void> => {
+  if (!API_BASE_URL) {
+    return;
+  }
+  await fetchWithAuth<{ id: number }>(`/recommendations/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ movie_id: movieId, feedback_type: "downvote" }),
+  });
 };
