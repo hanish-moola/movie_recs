@@ -1,92 +1,119 @@
--- Movie recommender schema
--- Minimal migration runner will apply these in order.
+-- Current app schema (aligned with api/db/schema.sql)
 
-CREATE TABLE IF NOT EXISTS movies (
-    id BIGSERIAL PRIMARY KEY,
-    tmdb_id BIGINT UNIQUE,
-    title TEXT NOT NULL,
-    original_language TEXT,
-    release_date DATE,
-    overview TEXT,
-    tagline TEXT,
-    runtime INTEGER,
-    budget BIGINT,
-    revenue BIGINT,
-    popularity DOUBLE PRECISION,
-    vote_average DOUBLE PRECISION,
-    vote_count INTEGER,
-    normalized_title TEXT,
-    natural_key TEXT,
-    release_year INTEGER GENERATED ALWAYS AS (EXTRACT(YEAR FROM release_date)) STORED
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE IF NOT EXISTS languages (
+    code VARCHAR(10) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS genres (
-    id BIGSERIAL PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS production_companies (
-    id BIGSERIAL PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS keywords (
-    id BIGSERIAL PRIMARY KEY,
-    keyword TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS people (
-    id BIGSERIAL PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
+CREATE TABLE IF NOT EXISTS movies (
+    id VARCHAR(50) PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    overview TEXT,
+    language_code VARCHAR(10) REFERENCES languages(code),
+    release_date DATE,
+    release_year INTEGER GENERATED ALWAYS AS (EXTRACT(YEAR FROM release_date)::INTEGER) STORED,
+    popularity DECIMAL(10, 3),
+    vote_average DECIMAL(3, 1),
+    vote_count INTEGER,
+    runtime INTEGER,
+    tagline TEXT,
+    budget BIGINT,
+    revenue BIGINT,
+    keywords TEXT[],
+    production_companies TEXT[],
+    poster_url VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS movie_genres (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    genre_id BIGINT NOT NULL REFERENCES genres(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    genre_id INTEGER REFERENCES genres(id) ON DELETE CASCADE,
     PRIMARY KEY (movie_id, genre_id)
 );
 
-CREATE TABLE IF NOT EXISTS movie_production_companies (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    company_id BIGINT NOT NULL REFERENCES production_companies(id) ON DELETE CASCADE,
-    PRIMARY KEY (movie_id, company_id)
+CREATE TABLE IF NOT EXISTS movie_credits (
+    id SERIAL PRIMARY KEY,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    person_name VARCHAR(200) NOT NULL,
+    role VARCHAR(100) DEFAULT 'Cast',
+    credit_order INTEGER,
+    UNIQUE (movie_id, person_name, role)
 );
 
-CREATE TABLE IF NOT EXISTS movie_keywords (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    keyword_id BIGINT NOT NULL REFERENCES keywords(id) ON DELETE CASCADE,
-    PRIMARY KEY (movie_id, keyword_id)
+CREATE TABLE IF NOT EXISTS movie_embeddings (
+    movie_id VARCHAR(50) PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE,
+    embedding vector(384),
+    embedding_model VARCHAR(100) DEFAULT 'all-MiniLM-L6-v2',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS movie_cast (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    person_id BIGINT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
-    character_name TEXT,
-    cast_order INTEGER,
-    credit_id TEXT,
-    UNIQUE (movie_id, person_id, character_name, cast_order)
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS movie_crew (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    person_id BIGINT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
-    department TEXT,
-    job TEXT,
-    credit_id TEXT,
-    UNIQUE (movie_id, person_id, department, job)
+CREATE TABLE IF NOT EXISTS user_favorites (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, movie_id)
 );
 
-CREATE TABLE IF NOT EXISTS movie_recommendations (
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    recommended_movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    rank INTEGER,
-    UNIQUE (movie_id, recommended_movie_id)
+CREATE TABLE IF NOT EXISTS user_ratings (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    rating INTEGER CHECK (rating >= 1 AND rating <= 10),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, movie_id)
 );
 
-CREATE TABLE IF NOT EXISTS movie_source_map (
-    id BIGSERIAL PRIMARY KEY,
-    source TEXT NOT NULL,
-    source_key TEXT NOT NULL,
-    movie_id BIGINT NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
-    UNIQUE (source, source_key)
+CREATE TABLE IF NOT EXISTS user_watchlist (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, movie_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_comments (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    movie_id VARCHAR(50) REFERENCES movies(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    is_public BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_preferences (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    preference_key VARCHAR(100) NOT NULL,
+    preference_value TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, preference_key)
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    token VARCHAR(255) UNIQUE NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    used BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
