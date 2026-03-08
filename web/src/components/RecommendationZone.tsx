@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useMovies } from "../api/hooks";
 import MovieCard from "./MovieCard";
 import { MovieFilters } from "../types";
@@ -20,10 +20,12 @@ type Props = {
   offset?: number;
 };
 
-export default function RecommendationZone({ title, filters, offset = 0 }: Props) {
+function RecommendationZone({ title, filters, offset = 0 }: Props) {
   const { data, isLoading } = useMovies(filters, offset, 8);
 
-  const dailySeed = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  const dailySeed = useMemo(() => {
+    return Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  }, []);
 
   const movies = useMemo(() => {
     if (!data?.items) return [];
@@ -49,3 +51,5 @@ export default function RecommendationZone({ title, filters, offset = 0 }: Props
     </section>
   );
 }
+
+export default memo(RecommendationZone);
