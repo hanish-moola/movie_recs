@@ -97,7 +97,8 @@ export function RatingsProvider({ children }: PropsWithChildren) {
     } catch (error) {
       // Rollback on failure
       if (previousRating !== undefined) {
-        setRatings((prev) => new Map(prev).set(movieId, previousRating));
+        const rollbackValue = previousRating;
+        setRatings((prev) => new Map(prev).set(movieId, rollbackValue));
       }
       throw error;
     }
