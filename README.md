@@ -7,6 +7,7 @@ A movie discovery app that helps people figure out what to watch next. The backe
 - FastAPI API for movies, auth, ratings, favorites, watchlist, and comments
 - React web app (Vite + TypeScript)
 - PostgreSQL schema with pgvector support for embeddings
+- Performance optimizations across React rendering, recommendation querying, and user-state loading
 
 ## Quick Start (Local Dev)
 
@@ -27,6 +28,7 @@ cd web && npm install
 make infra-up
 make db-check
 make redis-check
+python pipeline/migrate.py
 ```
 
 ### Run
@@ -56,6 +58,23 @@ Place the dataset in `raw_data/`:
 - `docs/POSTGRES_SETUP.md`
 - `docs/architecture-decisions.md`
 - `docs/REACT_WEBAPP_PLAN.md`
+- `PERFORMANCE_PLAN.md`
+
+## API Note: Combined User State
+
+To reduce frontend round-trips after login, use:
+
+- `GET /users/me/state`
+
+Response shape:
+
+```json
+{
+  "favorite_ids": ["123", "456"],
+  "ratings": {"123": 8, "456": 9},
+  "watchlist_ids": ["789"]
+}
+```
 
 ## License
 
