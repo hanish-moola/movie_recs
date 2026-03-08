@@ -191,6 +191,7 @@ class UserFavorite(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "movie_id", name="uq_user_favorites"),
+        Index("idx_user_favorites_user_movie", "user_id", "movie_id"),
     )
 
     # Relationships
@@ -220,6 +221,7 @@ class UserRating(Base):
     __table_args__ = (
         CheckConstraint("rating >= 1 AND rating <= 10", name="chk_rating_range"),
         UniqueConstraint("user_id", "movie_id", name="uq_user_ratings"),
+        Index("idx_user_ratings_user_movie", "user_id", "movie_id"),
     )
 
     # Relationships
@@ -244,6 +246,7 @@ class UserWatchlist(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "movie_id", name="uq_user_watchlist"),
+        Index("idx_user_watchlist_user_movie", "user_id", "movie_id"),
     )
 
     # Relationships
@@ -269,6 +272,10 @@ class UserComment(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.current_timestamp()
+    )
+
+    __table_args__ = (
+        Index("idx_user_comments_user_movie", "user_id", "movie_id"),
     )
 
     # Relationships
@@ -299,6 +306,7 @@ class UserRecommendationFeedback(Base):
             "feedback_type",
             name="uq_user_recommendation_feedback",
         ),
+        Index("idx_user_recommendation_feedback_user_movie", "user_id", "movie_id"),
     )
 
     user: Mapped["User"] = relationship(back_populates="recommendation_feedback")
