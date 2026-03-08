@@ -42,3 +42,9 @@ class UserStats(BaseModel):
     year_counts: dict[int, int]
     average_rating: float | None
     rating_distribution: dict[str, int]
+
+
+class UserStateResponse(BaseModel):
+    favorite_ids: list[str]
+    ratings: dict[str, int]
+    watchlist_ids: list[str]
