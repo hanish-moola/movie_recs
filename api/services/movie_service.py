@@ -1,4 +1,5 @@
 """Movie data service using PostgreSQL."""
+import asyncio
 import logging
 from typing import Optional
 
@@ -368,38 +369,47 @@ async def get_movie_by_id(
     if movie.release_date:
         release_year = movie.release_date.year
 
-    # Get user-specific data if authenticated
-    user_rating = None
-    in_watchlist = None
-    if user_id:
-        # Get user's rating
-        rating_query = select(UserRating.rating).where(
-            and_(UserRating.user_id == user_id, UserRating.movie_id == movie_id)
-        )
-        rating_result = await db.execute(rating_query)
-        rating_row = rating_result.scalar_one_or_none()
-        user_rating = rating_row if rating_row else None
-
-        # Check watchlist
-        watchlist_query = select(UserWatchlist.id).where(
-            and_(UserWatchlist.user_id == user_id, UserWatchlist.movie_id == movie_id)
-        )
-        watchlist_result = await db.execute(watchlist_query)
-        in_watchlist = watchlist_result.scalar_one_or_none() is not None
-
-    # Get aggregate stats
+    # Build queries for parallel execution
     avg_rating_query = select(
         func.avg(UserRating.rating), func.count(UserRating.id)
     ).where(UserRating.movie_id == movie_id)
-    avg_result = await db.execute(avg_rating_query)
-    avg_row = avg_result.one_or_none()
-    avg_rating = float(avg_row[0]) if avg_row and avg_row[0] else None
-    rating_count = (avg_row[1] or 0) if avg_row else 0
 
     comment_count_query = select(func.count(UserComment.id)).where(
         and_(UserComment.movie_id == movie_id, UserComment.is_public == True)
     )
-    comment_result = await db.execute(comment_count_query)
+
+    # Execute queries in parallel
+    if user_id:
+        # Include user-specific queries when authenticated
+        user_rating_query = select(UserRating.rating).where(
+            and_(UserRating.user_id == user_id, UserRating.movie_id == movie_id)
+        )
+        watchlist_query = select(UserWatchlist.id).where(
+            and_(UserWatchlist.user_id == user_id, UserWatchlist.movie_id == movie_id)
+        )
+
+        avg_result, comment_result, rating_result, watchlist_result = await asyncio.gather(
+            db.execute(avg_rating_query),
+            db.execute(comment_count_query),
+            db.execute(user_rating_query),
+            db.execute(watchlist_query),
+        )
+
+        rating_row = rating_result.scalar_one_or_none()
+        user_rating = rating_row if rating_row else None
+        in_watchlist = watchlist_result.scalar_one_or_none() is not None
+    else:
+        avg_result, comment_result = await asyncio.gather(
+            db.execute(avg_rating_query),
+            db.execute(comment_count_query),
+        )
+        user_rating = None
+        in_watchlist = None
+
+    # Process aggregate results
+    avg_row = avg_result.one_or_none()
+    avg_rating = float(avg_row[0]) if avg_row and avg_row[0] else None
+    rating_count = (avg_row[1] or 0) if avg_row else 0
     comment_count = comment_result.scalar() or 0
 
     return MovieDetail(
