@@ -1,6 +1,7 @@
 """Personalized recommendation zones service."""
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from typing import Iterable
 
@@ -50,20 +51,45 @@ async def get_home_recommendations(
     downvoted_ids = await _get_downvoted_ids(db, user_id)
     used_ids.update(downvoted_ids)
 
-    because_zone = await get_zone_because_you_liked(
-        db,
-        user_id=user_id,
-        limit=limit_per_zone,
-        exclude_ids=used_ids,
-        seed_movie_id=seed_movie_id,
+    base_exclude_ids = set(used_ids)
+    because_zone, hidden_zone = await asyncio.gather(
+        get_zone_because_you_liked(
+            db,
+            user_id=user_id,
+            limit=limit_per_zone,
+            exclude_ids=set(base_exclude_ids),
+            seed_movie_id=seed_movie_id,
+        ),
+        get_zone_hidden_gems(
+            db,
+            user_id=user_id,
+            limit=limit_per_zone,
+            exclude_ids=set(base_exclude_ids),
+        ),
     )
-    used_ids.update(item.id for item in because_zone.items)
 
-    hidden_zone = await get_zone_hidden_gems(
-        db,
-        user_id=user_id,
-        limit=limit_per_zone,
-        exclude_ids=used_ids,
+    because_zone_ids = {item.id for item in because_zone.items}
+    filtered_hidden_items = [
+        item for item in hidden_zone.items if item.id not in because_zone_ids
+    ]
+    if len(filtered_hidden_items) < limit_per_zone:
+        top_up_zone = await get_zone_hidden_gems(
+            db,
+            user_id=user_id,
+            limit=limit_per_zone,
+            exclude_ids=base_exclude_ids | because_zone_ids,
+        )
+        seen_ids = {item.id for item in filtered_hidden_items}
+        for item in top_up_zone.items:
+            if item.id in seen_ids:
+                continue
+            filtered_hidden_items.append(item)
+            seen_ids.add(item.id)
+            if len(filtered_hidden_items) >= limit_per_zone:
+                break
+
+    hidden_zone = hidden_zone.model_copy(
+        update={"items": filtered_hidden_items[:limit_per_zone]}
     )
 
     response = RecommendationZonesResponse(
