@@ -56,10 +56,13 @@ export function RatingsProvider({ children }: PropsWithChildren) {
   );
 
   const setRating = useCallback(async (movieId: string, rating: number) => {
-    const previousRating = ratings.get(movieId);
+    let previousRating: number | undefined;
 
-    // Optimistic update
-    setRatings((prev) => new Map(prev).set(movieId, rating));
+    // Optimistic update - capture previous value in updater
+    setRatings((prev) => {
+      previousRating = prev.get(movieId);
+      return new Map(prev).set(movieId, rating);
+    });
 
     try {
       await apiAddRating(movieId, rating);
@@ -76,13 +79,14 @@ export function RatingsProvider({ children }: PropsWithChildren) {
       });
       throw error;
     }
-  }, [ratings]);
+  }, []);
 
   const removeRating = useCallback(async (movieId: string) => {
-    const previousRating = ratings.get(movieId);
+    let previousRating: number | undefined;
 
-    // Optimistic update
+    // Optimistic update - capture previous value in updater
     setRatings((prev) => {
+      previousRating = prev.get(movieId);
       const next = new Map(prev);
       next.delete(movieId);
       return next;
@@ -97,7 +101,7 @@ export function RatingsProvider({ children }: PropsWithChildren) {
       }
       throw error;
     }
-  }, [ratings]);
+  }, []);
 
   return (
     <RatingsContext.Provider
