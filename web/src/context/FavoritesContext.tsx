@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   PropsWithChildren,
 } from "react";
 import {
@@ -28,6 +29,10 @@ export function FavoritesProvider({ children }: PropsWithChildren) {
   const { isAuthenticated } = useAuth();
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
+
+  // Ref to access current state in stable callbacks
+  const favoriteIdsRef = useRef(favoriteIds);
+  favoriteIdsRef.current = favoriteIds;
 
   // Load favorites when authenticated
   useEffect(() => {
@@ -92,13 +97,13 @@ export function FavoritesProvider({ children }: PropsWithChildren) {
 
   const toggleFavorite = useCallback(
     async (movieId: string, movieTitle?: string) => {
-      if (isFavorite(movieId)) {
+      if (favoriteIdsRef.current.has(movieId)) {
         await removeFavorite(movieId);
       } else {
         await addFavorite(movieId, movieTitle);
       }
     },
-    [isFavorite, addFavorite, removeFavorite]
+    [addFavorite, removeFavorite]
   );
 
   return (

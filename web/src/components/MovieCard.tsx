@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Movie } from "../types";
 import { trackEvent } from "../utils/analytics";
@@ -11,13 +12,17 @@ const formatGenres = (genres: string[]) => {
   return genres.slice(0, 3).join(" · ");
 };
 
-export default function MovieCard({ movie }: { movie: Movie }) {
+type Props = {
+  movie: Movie;
+};
+
+function MovieCard({ movie }: Props) {
   const { isAuthenticated } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const favorited = isFavorite(movie.id);
 
-  const handleFavoriteClick = async () => {
+  const handleFavoriteClick = useCallback(async () => {
     if (!isAuthenticated) {
       return;
     }
@@ -30,7 +35,7 @@ export default function MovieCard({ movie }: { movie: Movie }) {
     } catch {
       // Error handled by context
     }
-  };
+  }, [favorited, isAuthenticated, movie.id, movie.title, toggleFavorite]);
 
   return (
     <article className="movie-card animate-in">
@@ -63,3 +68,5 @@ export default function MovieCard({ movie }: { movie: Movie }) {
     </article>
   );
 }
+
+export default memo(MovieCard);

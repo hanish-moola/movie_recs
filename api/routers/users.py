@@ -1,18 +1,29 @@
 """User profile API endpoints."""
+import asyncio
+
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.connection import get_db
-from api.models.user import EmailUpdate, PasswordUpdate, DeleteAccount, UserStats
+from api.models.user import (
+    EmailUpdate,
+    PasswordUpdate,
+    DeleteAccount,
+    UserStats,
+    UserStateResponse,
+)
 from api.models.auth import TokenData, UserResponse
 from api.dependencies import get_current_user
+from api.services.favorite_service import get_favorite_ids
+from api.services.rating_service import get_rating_ids
 from api.services.user_service import (
     update_email,
     update_password,
     delete_account,
     get_user_stats,
 )
+from api.services.watchlist_service import get_watchlist_ids
 from api.services.auth_service import get_user_by_id
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -87,3 +98,21 @@ async def get_stats(
 ):
     """Get user's favorites statistics."""
     return await get_user_stats(db, current_user.user_id)
+
+
+@router.get("/me/state", response_model=UserStateResponse)
+async def get_me_state(
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get combined favorite/rating/watchlist state for the current user."""
+    favorite_ids, ratings, watchlist_ids = await asyncio.gather(
+        get_favorite_ids(db, current_user.user_id),
+        get_rating_ids(db, current_user.user_id),
+        get_watchlist_ids(db, current_user.user_id),
+    )
+    return UserStateResponse(
+        favorite_ids=favorite_ids,
+        ratings=ratings,
+        watchlist_ids=watchlist_ids,
+    )
