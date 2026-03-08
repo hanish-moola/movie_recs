@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   PropsWithChildren,
 } from "react";
 import {
@@ -28,6 +29,10 @@ export function WatchlistProvider({ children }: PropsWithChildren) {
   const { isAuthenticated } = useAuth();
   const [watchlistIds, setWatchlistIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
+
+  // Ref to access current state in stable callbacks
+  const watchlistIdsRef = useRef(watchlistIds);
+  watchlistIdsRef.current = watchlistIds;
 
   // Load watchlist when authenticated
   useEffect(() => {
@@ -92,13 +97,13 @@ export function WatchlistProvider({ children }: PropsWithChildren) {
 
   const toggleWatchlist = useCallback(
     async (movieId: string) => {
-      if (isInWatchlist(movieId)) {
+      if (watchlistIdsRef.current.has(movieId)) {
         await removeFromWatchlist(movieId);
       } else {
         await addToWatchlist(movieId);
       }
     },
-    [isInWatchlist, addToWatchlist, removeFromWatchlist]
+    [addToWatchlist, removeFromWatchlist]
   );
 
   return (
