@@ -339,10 +339,13 @@ async def get_movie_by_id(
     user_id: int | None = None,
 ) -> MovieDetail | None:
     """Get movie details by ID."""
-    # Query movie with credits
+    # Query movie with credits and genres eager-loaded
     query = (
         select(MovieModel)
-        .options(selectinload(MovieModel.credits))
+        .options(
+            selectinload(MovieModel.credits),
+            selectinload(MovieModel.genres),
+        )
         .where(MovieModel.id == movie_id)
     )
     result = await db.execute(query)
@@ -351,14 +354,8 @@ async def get_movie_by_id(
     if not movie:
         return None
 
-    # Get genres
-    genres_query = (
-        select(Genre.name)
-        .join(MovieGenre, MovieGenre.genre_id == Genre.id)
-        .where(MovieGenre.movie_id == movie_id)
-    )
-    genres_result = await db.execute(genres_query)
-    genres = [row[0] for row in genres_result]
+    # Extract genres from eager-loaded relationship
+    genres = [g.name for g in movie.genres]
 
     # Get cast (credits)
     cast = [
